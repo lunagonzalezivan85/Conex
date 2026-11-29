@@ -4566,3 +4566,144 @@ ion-button.button-disabled {
   border-radius: 999px;
   text-align: center;
 }
+
+/* ============ TEMA OSCURO: overrides de componentes con colores fijos ============ */
+@media (prefers-color-scheme: dark) {
+  /* Superficies base (pantallas y barras) */
+  .cx-messenger-screen,
+  .cx-msgr-content,
+  .cx-postulantes-content {
+    background: #0d1526;
+  }
+  .cx-msgr-footer,
+  .cx-msgr-input-bar,
+  .cx-msgr-price-drawer,
+  .cx-msgr-plan-card,
+  .cx-msgr-event-banner,
+  .cx-ro-profile-wrap,
+  .cx-sheet-content,
+  .cx-sheet-handle-bar {
+    background: #16202f;
+  }
+
+  /* Superficies elevadas / pills / avatares / notas */
+  .cx-msgr-service-pill-center,
+  .cx-msgr-guest-box,
+  .cx-msgr-guest-box input,
+  .cx-msgr-info-item,
+  .cx-ro-close-btn,
+  .cx-ro-icon-circle,
+  .cx-ro-security-note,
+  .srv-toggle,
+  .tinder-action-btn {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .cx-msgr-bubble-avatar {
+    background: #1c2942;
+  }
+  .cx-msgr-loc-btn:active,
+  .cx-ro-close-btn:active {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  /* Burbujas entrantes y deal cards */
+  .msg-bubble.incoming,
+  .cx-msgr-bubble.incoming,
+  .cx-deal-card.outgoing,
+  .cx-deal-card.incoming {
+    background: #1c2942;
+  }
+  .msg-bubble.incoming .msg-quote-pill {
+    background: rgba(56, 189, 248, 0.15);
+  }
+
+  /* Texto oscuro fijo → claro */
+  .cat-icon,
+  .cx-msgr-banner-icon,
+  .cx-msgr-service-pill-title,
+  .cx-msgr-bubble-avatar,
+  .cx-msgr-check-icon,
+  .cx-msgr-plan-btn,
+  .cx-msgr-plan-check,
+  .cx-msgr-drawer-head,
+  .cx-msgr-loc-btn,
+  .cx-msgr-plus-btn,
+  .cx-msgr-tool-btn,
+  .cx-msgr-emoji-btn,
+  .cx-msgr-send-btn,
+  .cx-msgr-thumb-btn,
+  .cx-msgr-info-item ion-icon,
+  .cx-msgr-guest-box h4,
+  .cx-msgr-service-pill-hint,
+  .cx-ro-icon-circle,
+  .cx-ro-security-note ion-icon,
+  .cx-cand-list-counter span:first-child {
+    color: #e8edf7;
+  }
+  .msg-bubble.incoming,
+  .cx-msgr-bubble.incoming,
+  .cx-msgr-event-banner,
+  .cx-msgr-plan-title,
+  .cx-msgr-pill-input input,
+  .cx-msgr-info-item strong,
+  .cx-ro-profile-header h3,
+  .cx-ro-name,
+  .cx-ro-val,
+  .cx-ro-security-note strong,
+  .cx-cand-sheet-name {
+    color: #f1f5f9;
+  }
+  .cx-msgr-plan-desc,
+  .cx-ro-bio,
+  .cx-ro-security-note,
+  .tinder-btn-caption,
+  .home-search-geo {
+    color: #9aa5bd;
+  }
+  .cx-cand-sheet-profession {
+    color: var(--cx-turq);
+  }
+
+  /* Badges de estado: fondo translucido + texto claro */
+  .badge-enviada {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+  }
+  .badge-en_revision {
+    background: rgba(96, 165, 250, 0.16);
+    color: #60a5fa;
+  }
+  .badge-contratado {
+    background: rgba(45, 201, 120, 0.16);
+    color: #34d399;
+  }
+  .badge-rechazada {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+  }
+  .cx-inbox-status-pill.pendiente,
+  .cx-inbox-deal-badge,
+  .cx-deal-status.pendiente {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+  }
+  .cx-inbox-status-pill.rechazado,
+  .cx-deal-status.rechazado {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+  }
+  .cx-msgr-plan-badge-dot {
+    background: rgba(239, 68, 68, 0.25);
+  }
+
+  /* Botones tinder */
+  .tinder-action-btn.btn-review {
+    background: rgba(96, 165, 250, 0.15);
+  }
+  .tinder-action-btn.btn-chat {
+    background: rgba(129, 140, 248, 0.15);
+  }
+  .tinder-action-btn.btn-hire {
+    background: rgba(52, 211, 153, 0.15);
+  }
+}
