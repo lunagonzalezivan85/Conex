@@ -297,9 +297,21 @@ class VacanteController extends BaseApiController
             ->where('estado', 'activo')
             ->orderBy('nombre', 'ASC')
             ->get()->getResultArray();
+        $requisitos = $db->table('cat_requisito')
+            ->select('id, nombre, tipo')
+            ->where('estado', 'activo')
+            ->orderBy('es_default', 'DESC')
+            ->orderBy('nombre', 'ASC')
+            ->get()->getResultArray();
+        $nivelesEducacion = $db->table('cat_nivel_educacion')
+            ->select('id, nombre')
+            ->orderBy('id', 'ASC')
+            ->get()->getResultArray();
         return $this->ok([
             'categorias' => $categorias,
             'habilidades' => $habilidades,
+            'requisitos' => $requisitos,
+            'niveles_educacion' => $nivelesEducacion,
             'modalidades' => ['presencial', 'remoto', 'hibrido'],
             'ordenes' => ['reciente', 'antigua', 'salario', 'distancia'],
         ]);

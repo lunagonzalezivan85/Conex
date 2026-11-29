@@ -273,6 +273,40 @@ class EmpresaController extends BaseApiController
             return $this->fail('No se pudo guardar la vacante', 500, $vacanteModel->errors());
         }
 
+        // Requisitos y habilidades con tipo obligatorio/deseable (paridad con el panel web)
+        $db = \Config\Database::connect();
+        if (!empty($data['requisitos']) && is_array($data['requisitos'])) {
+            foreach ($data['requisitos'] as $req) {
+                if (empty($req['requisito_id']) && empty($req['habilidad_id']) && empty($req['nivel_educacion_id']) && empty($req['descripcion'])) {
+                    continue;
+                }
+                $db->table('vac_requisito')->insert([
+                    'vacante_id'         => $insertId,
+                    'requisito_id'       => !empty($req['requisito_id']) ? (int)$req['requisito_id'] : null,
+                    'habilidad_id'       => !empty($req['habilidad_id']) ? (int)$req['habilidad_id'] : null,
+                    'nivel_educacion_id' => !empty($req['nivel_educacion_id']) ? (int)$req['nivel_educacion_id'] : null,
+                    'descripcion'        => !empty($req['descripcion']) ? trim($req['descripcion']) : null,
+                    'tipo'               => in_array($req['tipo'] ?? '', ['obligatorio', 'deseable']) ? $req['tipo'] : 'obligatorio',
+                    'created_at'         => date('Y-m-d H:i:s'),
+                    'updated_at'         => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+        if (!empty($data['habilidades']) && is_array($data['habilidades']) && $db->tableExists('vac_habilidad')) {
+            foreach ($data['habilidades'] as $hab) {
+                if (empty($hab['habilidad_id'])) {
+                    continue;
+                }
+                $db->table('vac_habilidad')->insert([
+                    'vacante_id'      => $insertId,
+                    'habilidad_id'    => (int)$hab['habilidad_id'],
+                    'nivel_requerido' => in_array($hab['nivel_requerido'] ?? '', ['basico', 'intermedio', 'avanzado', 'experto']) ? $hab['nivel_requerido'] : 'intermedio',
+                    'tipo'            => in_array($hab['tipo'] ?? '', ['obligatorio', 'deseable']) ? $hab['tipo'] : 'obligatorio',
+                    'created_at'      => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+
         return $this->ok([
             'message'    => 'Vacante creada con éxito',
             'vacante_id' => $insertId,
@@ -425,6 +459,13 @@ class EmpresaController extends BaseApiController
             ->orderBy('post_postulacion.created_at', 'DESC');
 
         $postulaciones = $builder->findAll();
+
+        foreach ($postulaciones as &$p) {
+            $p['requisitos_faltantes'] = function_exists('cxRequisitosFaltantes')
+                ? cxRequisitosFaltantes((int)$vacanteId, (int)$p['candidato_id'])
+                : [];
+        }
+        unset($p);
 
         return $this->ok(['data' => $postulaciones]);
     }

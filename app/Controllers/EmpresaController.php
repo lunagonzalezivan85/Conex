@@ -534,6 +534,7 @@ class EmpresaController extends BaseController
                 $p['puntaje_total'] = 0;
                 $p['recomendacion'] = null;
                 $p['fecha_entrevista_empresa'] = null;
+                $p['requisitos_faltantes'] = cxRequisitosFaltantes((int)$p['vacante_id'], (int)$p['candidato_id']);
 
                 if ($proceso) {
                     $evals = $db->table('post_entrevista_evaluacion')
@@ -690,6 +691,7 @@ class EmpresaController extends BaseController
             'habilidades' => $habilidades,
             'idiomas' => $idiomas,
             'cvs' => $cvs,
+            'requisitos_faltantes' => cxRequisitosFaltantes((int)$postulacion['vacante_id'], (int)$candidatoId),
             'fechaEntrevista' => $postulacion['fecha_entrevista'] ?? null,
         ]);
 

@@ -1773,9 +1773,16 @@ class CandidatoController extends BaseController
 
         // 2. Habilidades (35%)
         $habilidadesRequeridas = $db->table('vac_requisito')
+            ->select('habilidad_id')
             ->where('vacante_id', $vacanteId)
             ->where('habilidad_id IS NOT NULL', null, false)
             ->get()->getResultArray();
+        if ($db->tableExists('vac_habilidad')) {
+            $habilidadesRequeridas = array_merge($habilidadesRequeridas, $db->table('vac_habilidad')
+                ->select('habilidad_id')
+                ->where('vacante_id', $vacanteId)
+                ->get()->getResultArray());
+        }
 
         if (!empty($habilidadesRequeridas)) {
             $habilidadesCandidato = $db->table('cand_habilidad')

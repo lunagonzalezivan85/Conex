@@ -80,3 +80,102 @@ if (! function_exists('cxNotificacionesNoLeidas')) {
             ->countAllResults();
     }
 }
+
+/**
+ * Requisitos OBLIGATORIOS auto-verificables que el candidato no cumple
+ * para una vacante. Devuelve nombres de requisitos faltantes.
+ * Requisitos no verificables por datos (licencia, antecedentes, INSS,
+ * referencias, cedula fisica) no se marcan — requieren revision manual.
+ */
+if (! function_exists('cxRequisitosFaltantes')) {
+    function cxRequisitosFaltantes(int $vacanteId, int $candidatoId): array
+    {
+        if ($vacanteId <= 0 || $candidatoId <= 0) {
+            return [];
+        }
+        $db = \Config\Database::connect();
+        $faltan = [];
+
+        $reqs = $db->table('vac_requisito')
+            ->select('vac_requisito.*, cat_requisito.slug AS req_slug, cat_requisito.nombre AS req_nombre')
+            ->join('cat_requisito', 'cat_requisito.id = vac_requisito.requisito_id', 'left')
+            ->where('vac_requisito.vacante_id', $vacanteId)
+            ->where('vac_requisito.tipo', 'obligatorio')
+            ->get()->getResultArray();
+
+        $habsReq = $db->tableExists('vac_habilidad') ? $db->table('vac_habilidad')
+            ->select('vac_habilidad.habilidad_id, cat_habilidad.nombre AS hab_nombre')
+            ->join('cat_habilidad', 'cat_habilidad.id = vac_habilidad.habilidad_id', 'left')
+            ->where('vac_habilidad.vacante_id', $vacanteId)
+            ->where('vac_habilidad.tipo', 'obligatorio')
+            ->get()->getResultArray() : [];
+
+        $vacante = $db->table('vac_vacante')->select('anios_experiencia')
+            ->where('id', $vacanteId)->get()->getRowArray();
+        $cand = $db->table('cand_candidato')->where('id', $candidatoId)->get()->getRowArray();
+        if (!$cand) {
+            return [];
+        }
+
+        // Datos del candidato en una sola pasada
+        $expRows = $db->table('cand_experiencia')->select('fecha_inicio, fecha_fin, actual')
+            ->where('candidato_id', $candidatoId)->get()->getResultArray();
+        $aniosExp = 0.0;
+        foreach ($expRows as $e) {
+            $ini = strtotime($e['fecha_inicio'] ?? '') ?: time();
+            $fin = !empty($e['fecha_fin']) ? strtotime($e['fecha_fin']) : time();
+            $aniosExp += max(0, ($fin - $ini) / 31557600);
+        }
+        $tieneCV = $db->tableExists('cand_cv')
+            && $db->table('cand_cv')->where('candidato_id', $candidatoId)->countAllResults() > 0;
+        $eduMax = (int)($db->table('cand_educacion')->selectMax('nivel_educacion_id')
+            ->where('candidato_id', $candidatoId)->get()->getRowArray()['nivel_educacion_id'] ?? 0);
+        $habIds = array_column(
+            $db->table('cand_habilidad')->select('habilidad_id')
+                ->where('candidato_id', $candidatoId)->get()->getResultArray(),
+            'habilidad_id'
+        );
+
+        foreach ($reqs as $r) {
+            if (!empty($r['requisito_id'])) {
+                switch ($r['req_slug']) {
+                    case 'cv-actualizado':
+                        if (!$tieneCV) $faltan[] = $r['req_nombre'];
+                        break;
+                    case 'experiencia-comprobable':
+                        if (empty($expRows)) $faltan[] = $r['req_nombre'];
+                        break;
+                    case 'titulo-academico':
+                        if ($eduMax === 0) $faltan[] = $r['req_nombre'];
+                        break;
+                    case 'disponibilidad-inmediata':
+                        if (($cand['disponibilidad'] ?? '') !== 'inmediata' && empty($cand['disponible_ahora'])) {
+                            $faltan[] = $r['req_nombre'];
+                        }
+                        break;
+                    default:
+                        break; // no verificable con datos del perfil
+                }
+            }
+            if (!empty($r['habilidad_id']) && !in_array((int)$r['habilidad_id'], $habIds, true)) {
+                $faltan[] = 'Habilidad requerida';
+            }
+            if (!empty($r['nivel_educacion_id']) && $eduMax < (int)$r['nivel_educacion_id']) {
+                $faltan[] = 'Nivel de educación requerido';
+            }
+        }
+
+        foreach ($habsReq as $h) {
+            if (!in_array((int)$h['habilidad_id'], $habIds, true)) {
+                $faltan[] = 'Habilidad: ' . ($h['hab_nombre'] ?: 'requerida');
+            }
+        }
+
+        $reqAnios = (int)($vacante['anios_experiencia'] ?? 0);
+        if ($reqAnios > 0 && $aniosExp < $reqAnios) {
+            $faltan[] = "Mínimo {$reqAnios} " . ($reqAnios === 1 ? 'año' : 'años') . ' de experiencia';
+        }
+
+        return array_values(array_unique($faltan));
+    }
+}

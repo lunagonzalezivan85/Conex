@@ -65,6 +65,22 @@
         </div>
     </div>
 
+    <?php if (!empty($requisitos_faltantes)): ?>
+    <div class="dash-card" style="margin-bottom:16px;border-left:3px solid #f59e0b;">
+        <div style="display:flex;align-items:flex-start;gap:10px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div>
+                <strong style="font-size:13px;color:#b45309;">No cumple requisitos obligatorios verificables</strong>
+                <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text-secondary);">
+                    <?php foreach ($requisitos_faltantes as $rf): ?>
+                    <li><?= esc($rf) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Header del perfil -->
     <div class="dash-card pd-header-card">
         <div class="pd-header-top">

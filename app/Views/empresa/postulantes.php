@@ -35,6 +35,12 @@
                 <?php if (!empty($p['puntaje_match'])): ?>
                 <span class="tag tag-match">Match: <?= number_format($p['puntaje_match'], 0) ?>%</span>
                 <?php endif; ?>
+                <?php if (!empty($p['requisitos_faltantes'])): ?>
+                <span class="tag" style="background:rgba(245,158,11,.15);color:#b45309;"
+                      title="No cumple requisitos obligatorios: <?= esc(implode(' · ', $p['requisitos_faltantes'])) ?>">
+                    ⚠ <?= esc(implode(', ', array_slice($p['requisitos_faltantes'], 0, 2))) ?><?= count($p['requisitos_faltantes']) > 2 ? ' +' . (count($p['requisitos_faltantes']) - 2) : '' ?>
+                </span>
+                <?php endif; ?>
             </div>
         </div>
         <div class="postulante-score">

@@ -105,6 +105,10 @@ const MisVacantes: React.FC = () => {
   const [numVacantes, setNumVacantes] = useState('1');
   const [descripcion, setDescripcion] = useState('');
   const [funciones, setFunciones] = useState('');
+  const [reqCatalog, setReqCatalog] = useState<any[]>([]);
+  const [habCatalog, setHabCatalog] = useState<any[]>([]);
+  const [reqSel, setReqSel] = useState<Record<number, 'obligatorio' | 'deseable'>>({});
+  const [habSel, setHabSel] = useState<Record<number, 'obligatorio' | 'deseable'>>({});
 
   // Modal Ver Postulantes
   const [vacanteSel, setVacanteSel] = useState<any | null>(null);
@@ -124,6 +128,8 @@ const MisVacantes: React.FC = () => {
       if (cats && cats.length > 0) {
         setCategorias(cats);
       }
+      setReqCatalog(f?.requisitos || f?.data?.requisitos || []);
+      setHabCatalog(f?.habilidades || f?.data?.habilidades || []);
     } catch {
       presentToast({ message: 'No se pudieron cargar tus vacantes', duration: 2000, color: 'warning' });
     } finally {
@@ -203,6 +209,8 @@ const MisVacantes: React.FC = () => {
         descripcion: d,
         funciones: funciones.trim() || null,
         estado: 'publicada',
+        requisitos: Object.entries(reqSel).map(([id, tipo]) => ({ requisito_id: Number(id), tipo })),
+        habilidades: Object.entries(habSel).map(([id, tipo]) => ({ habilidad_id: Number(id), tipo })),
       });
 
       presentToast({ message: '¡Vacante publicada con éxito!', duration: 2500, color: 'success' });
@@ -213,6 +221,8 @@ const MisVacantes: React.FC = () => {
       setFunciones('');
       setSalarioMin('');
       setSalarioMax('');
+      setReqSel({});
+      setHabSel({});
       cargar();
     } catch (err) {
       const e = err as ApiError;
@@ -619,6 +629,69 @@ const MisVacantes: React.FC = () => {
                 </div>
               </div>
 
+              {reqCatalog.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--ion-text-color)', display: 'block', marginBottom: 4 }}>
+                    Requisitos de la vacante
+                  </label>
+                  <small style={{ color: 'var(--cx-muted)', fontSize: 11, display: 'block', marginBottom: 6 }}>
+                    Toca Obligatorio o Deseable. El sistema valida los obligatorios en cada postulante.
+                  </small>
+                  <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--cx-border)', borderRadius: 12 }}>
+                    {reqCatalog.map((r: any) => {
+                      const sel = reqSel[r.id];
+                      return (
+                        <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px', borderBottom: '1px solid var(--cx-border)' }}>
+                          <span style={{ fontSize: 12, fontWeight: sel ? 700 : 500, color: 'var(--ion-text-color)', flex: 1 }}>{r.nombre}</span>
+                          {(['obligatorio', 'deseable'] as const).map(tp => (
+                            <button type="button" key={tp}
+                              onClick={() => setReqSel(prev => { const n = { ...prev }; if (n[r.id] === tp) delete n[r.id]; else n[r.id] = tp; return n; })}
+                              style={{
+                                fontSize: 10, fontWeight: 700, padding: '4px 8px', borderRadius: 999, cursor: 'pointer',
+                                border: `1px solid ${sel === tp ? (tp === 'obligatorio' ? '#F97316' : '#0FC6C2') : 'var(--cx-border)'}`,
+                                background: sel === tp ? (tp === 'obligatorio' ? 'rgba(249,115,22,.14)' : 'rgba(15,198,194,.14)') : 'transparent',
+                                color: sel === tp ? (tp === 'obligatorio' ? '#F97316' : '#0A8F8C') : 'var(--cx-muted)',
+                              }}>
+                              {tp === 'obligatorio' ? 'Oblig.' : 'Deseable'}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {habCatalog.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--ion-text-color)', display: 'block', marginBottom: 4 }}>
+                    Habilidades requeridas
+                  </label>
+                  <div style={{ maxHeight: 160, overflowY: 'auto', border: '1px solid var(--cx-border)', borderRadius: 12 }}>
+                    {habCatalog.map((h: any) => {
+                      const sel = habSel[h.id];
+                      return (
+                        <div key={h.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '7px 10px', borderBottom: '1px solid var(--cx-border)' }}>
+                          <span style={{ fontSize: 12, fontWeight: sel ? 700 : 500, color: 'var(--ion-text-color)', flex: 1 }}>{h.nombre}</span>
+                          {(['obligatorio', 'deseable'] as const).map(tp => (
+                            <button type="button" key={tp}
+                              onClick={() => setHabSel(prev => { const n = { ...prev }; if (n[h.id] === tp) delete n[h.id]; else n[h.id] = tp; return n; })}
+                              style={{
+                                fontSize: 10, fontWeight: 700, padding: '4px 8px', borderRadius: 999, cursor: 'pointer',
+                                border: `1px solid ${sel === tp ? (tp === 'obligatorio' ? '#F97316' : '#0FC6C2') : 'var(--cx-border)'}`,
+                                background: sel === tp ? (tp === 'obligatorio' ? 'rgba(249,115,22,.14)' : 'rgba(15,198,194,.14)') : 'transparent',
+                                color: sel === tp ? (tp === 'obligatorio' ? '#F97316' : '#0A8F8C') : 'var(--cx-muted)',
+                              }}>
+                              {tp === 'obligatorio' ? 'Oblig.' : 'Deseable'}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 4px' }}>
                 <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--ion-text-color)' }}>
                   Descripción de la vacante y requisitos *
@@ -738,6 +811,17 @@ const MisVacantes: React.FC = () => {
                               </span>
                             )}
                           </div>
+
+                          {p.requisitos_faltantes && p.requisitos_faltantes.length > 0 && (
+                            <div style={{
+                              marginTop: 5, fontSize: 10, fontWeight: 700, color: '#B45309',
+                              background: 'rgba(245,158,11,.14)', border: '1px solid rgba(245,158,11,.35)',
+                              borderRadius: 8, padding: '3px 8px', display: 'inline-flex', alignItems: 'center', gap: 4,
+                            }}>
+                              <IonIcon icon={alertCircleOutline} style={{ fontSize: 12 }} />
+                              No cumple: {p.requisitos_faltantes.join(', ')}
+                            </div>
+                          )}
 
                           <div className="cx-cand-item-sub">
                             {toSentenceCase(p.profesion) || 'Sin profesión indicada'} · {p.ciudad || 'Ubicación no especificada'}
