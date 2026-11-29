@@ -444,17 +444,30 @@ const MisVacantes: React.FC = () => {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid #F1F5F9' }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--cx-turq-text)' }}>
-                    <IonIcon icon={peopleOutline} style={{ verticalAlign: -2 }} /> {v.total_postulantes ?? 0} candidatos postulados
+                    {v.total_postulantes ?? 0} candidatos postulados
                   </span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <IonButton
-                      size="small"
-                      fill="outline"
+                    <button
+                      type="button"
                       onClick={() => abrirPostulantes(v)}
-                      style={{ textTransform: 'none', fontWeight: 600 }}
+                      aria-label="Ver postulantes"
+                      title="Ver postulantes"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        border: '1px solid var(--cx-turq)',
+                        background: 'rgba(15,198,194,.12)',
+                        color: 'var(--cx-turq-text)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
                     >
-                      Ver Postulantes
-                    </IonButton>
+                      <IonIcon icon={peopleOutline} style={{ fontSize: 22 }} />
+                    </button>
                     <IonButton
                       size="small"
                       fill="clear"
