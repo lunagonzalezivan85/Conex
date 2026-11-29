@@ -61,8 +61,8 @@
 
     --ion-background-color: #0d1526;
     --ion-background-color-rgb: 13, 21, 38;
-    --ion-text-color: #f3f4f6;
-    --ion-text-color-rgb: 243, 244, 246;
+    --ion-text-color: #ffffff;
+    --ion-text-color-rgb: 255, 255, 255;
 
     --ion-item-background: #16202f;
     --ion-card-background: #16202f;
@@ -72,7 +72,7 @@
 
     --cx-surface: rgba(255, 255, 255, 0.05);
     --cx-border: rgba(255, 255, 255, 0.1);
-    --cx-muted: #9aa5bd;
+    --cx-muted: #e2e8f0;
     --cx-turq-text: #0FC6C2;
     --cx-grad: linear-gradient(135deg, #2a3d63, #0FC6C2);
   }

@@ -4638,7 +4638,7 @@ ion-button.button-disabled {
   .cx-ro-icon-circle,
   .cx-ro-security-note ion-icon,
   .cx-cand-list-counter span:first-child {
-    color: #e8edf7;
+    color: #ffffff;
   }
   .msg-bubble.incoming,
   .cx-msgr-bubble.incoming,
@@ -4651,14 +4651,14 @@ ion-button.button-disabled {
   .cx-ro-val,
   .cx-ro-security-note strong,
   .cx-cand-sheet-name {
-    color: #f1f5f9;
+    color: #ffffff;
   }
   .cx-msgr-plan-desc,
   .cx-ro-bio,
   .cx-ro-security-note,
   .tinder-btn-caption,
   .home-search-geo {
-    color: #9aa5bd;
+    color: #e2e8f0;
   }
   .cx-cand-sheet-profession {
     color: var(--cx-turq);
@@ -4705,5 +4705,27 @@ ion-button.button-disabled {
   }
   .tinder-action-btn.btn-hire {
     background: rgba(52, 211, 153, 0.15);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Texto secundario/muted restante → casi blanco */
+  .home-search-geo,
+  .cx-msgr-banner-right,
+  .cx-msgr-service-pill-label,
+  .cx-msgr-date-divider span,
+  .cx-msgr-plan-sub-text,
+  .cx-msgr-drawer-head button,
+  .cx-msgr-curr,
+  .cx-msgr-pill-input input::placeholder,
+  .cx-msgr-info-head p,
+  .cx-msgr-info-item span,
+  .cx-ro-close-btn,
+  .cx-ro-label,
+  .cx-cand-list-hint,
+  .cx-cand-sheet-location,
+  .tinder-actions-label,
+  .cx-cand-info-lbl {
+    color: #e2e8f0;
   }
 }
