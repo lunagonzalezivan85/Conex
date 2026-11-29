@@ -110,7 +110,7 @@ if (! function_exists('cxRequisitosFaltantes')) {
             ->where('vac_habilidad.tipo', 'obligatorio')
             ->get()->getResultArray() : [];
 
-        $vacante = $db->table('vac_vacante')->select('anios_experiencia')
+        $vacante = $db->table('vac_vacante')->select('anios_experiencia, modalidad')
             ->where('id', $vacanteId)->get()->getRowArray();
         $cand = $db->table('cand_candidato')->where('id', $candidatoId)->get()->getRowArray();
         if (!$cand) {
@@ -174,6 +174,14 @@ if (! function_exists('cxRequisitosFaltantes')) {
         $reqAnios = (int)($vacante['anios_experiencia'] ?? 0);
         if ($reqAnios > 0 && $aniosExp < $reqAnios) {
             $faltan[] = "Mínimo {$reqAnios} " . ($reqAnios === 1 ? 'año' : 'años') . ' de experiencia';
+        }
+
+        // Modalidad: si el candidato declaro preferencia especifica y no
+        // coincide con la de la vacante, se advierte a la empresa.
+        $pref = $cand['modalidad_preferida'] ?? '';
+        $modVac = $vacante['modalidad'] ?? '';
+        if ($pref && $modVac && $pref !== 'indiferente' && $pref !== $modVac && $modVac !== 'hibrido' && $pref !== 'hibrido') {
+            $faltan[] = "Modalidad: vacante {$modVac} vs preferencia del candidato ({$pref})";
         }
 
         return array_values(array_unique($faltan));
