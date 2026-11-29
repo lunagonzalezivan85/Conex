@@ -106,9 +106,7 @@ export const ChatMessenger: React.FC = () => {
             if (
               initialText &&
               !rawMsgs.some(
-                (m) =>
-                  m.emisor_tipo === 'cliente' &&
-                  m.mensaje.toLowerCase() === initialText.toLowerCase()
+                (m) => m.mensaje.trim().toLowerCase() === initialText.toLowerCase()
               )
             ) {
               rawMsgs.unshift({

@@ -1397,6 +1397,14 @@ class CandidatoController extends BaseApiController
                             'mensaje'       => $postMsg,
                             'created_at'    => date('Y-m-d H:i:s'),
                         ]);
+                        $empresaNombre = $empresa['razon_social'] ?: 'La empresa';
+                        $db->table('srv_contacto_mensaje')->insert([
+                            'contacto_id'   => $contactoId,
+                            'emisor_tipo'   => 'cliente',
+                            'emisor_nombre' => $empresaNombre,
+                            'mensaje'       => "¡Hola {$candNombre}! Bienvenido/a, muchas gracias por comunicarte con {$empresaNombre}. Hemos recibido tu postulación y te responderemos por este medio.",
+                            'created_at'    => date('Y-m-d H:i:s', time() + 1),
+                        ]);
                     }
                 } else {
                     $contactoId = (int)$contacto['id'];
