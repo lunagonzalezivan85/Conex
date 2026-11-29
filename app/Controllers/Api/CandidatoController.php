@@ -1207,8 +1207,19 @@ class CandidatoController extends BaseApiController
             return $this->fail('No se recibio el archivo', 422);
         }
 
-        $allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-        if (!in_array($file->getMimeType(), $allowed, true)) {
+        // DOC antiguo y algunos visores reportan octet-stream/ole-storage;
+        // se valida por extension + mime real del contenido
+        $allowedMime = [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/octet-stream',
+            'application/x-ole-storage',
+            'application/zip',
+        ];
+        $allowedExt = ['pdf', 'doc', 'docx'];
+        $ext = strtolower($file->getClientExtension() ?: pathinfo($file->getClientName(), PATHINFO_EXTENSION));
+        if (!in_array($file->getMimeType(), $allowedMime, true) || !in_array($ext, $allowedExt, true)) {
             return $this->fail('Formato no permitido. Solo PDF, DOC o DOCX', 422);
         }
         if ($file->getSize() > 5242880) {
