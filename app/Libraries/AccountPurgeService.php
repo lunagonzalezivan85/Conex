@@ -99,13 +99,13 @@ class AccountPurgeService
                                 ->where('servicio_id', (int)$srv['id'])
                                 ->whereIn('estado', ['pendiente', 'aceptado'])
                                 ->update([
-                                    'estado'     => 'archivado',
+                                    'estado'     => 'finalizado',
                                     'updated_at' => date('Y-m-d H:i:s'),
                                 ]);
                         }
 
                         $db->table('srv_servicio')->where('id', (int)$srv['id'])->update([
-                            'estado'     => 'baja',
+                            'estado'     => 'pausado',
                             'deleted_at' => date('Y-m-d H:i:s'),
                         ]);
                         $summary['services_closed']++;
@@ -126,7 +126,6 @@ class AccountPurgeService
 
                 // 2.4 Dar de baja perfil del candidato y limpiar geolocalización / teléfono
                 $db->table('cand_candidato')->where('id', $candId)->update([
-                    'telefono'          => null,
                     'direccion'         => null,
                     'latitud'           => null,
                     'longitud'          => null,
@@ -166,11 +165,11 @@ class AccountPurgeService
                 if ($db->tableExists('vac_vacante')) {
                     $vacBuilder = $db->table('vac_vacante')
                         ->where('empresa_id', $empId)
-                        ->where('estado !=', 'cancelada');
+                        ->where('estado !=', 'cerrada');
                     $summary['vacancies_closed'] = $vacBuilder->countAllResults(false);
 
                     $vacBuilder->update([
-                        'estado'     => 'cancelada',
+                        'estado'     => 'cerrada',
                         'deleted_at' => date('Y-m-d H:i:s'),
                     ]);
                 }
