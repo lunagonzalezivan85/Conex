@@ -513,7 +513,7 @@ class EmpresaController extends BaseController
 
             $db = \Config\Database::connect();
             $postulaciones = $db->table('post_postulacion')
-                ->select('post_postulacion.*, vac_vacante.titulo as vacante_titulo, vac_vacante.slug as vacante_slug, auth_user.nombre, auth_user.apellido, auth_user.email, cand_candidato.profesion')
+                ->select('post_postulacion.*, vac_vacante.titulo as vacante_titulo, vac_vacante.slug as vacante_slug, auth_user.nombre, auth_user.apellido, auth_user.email, cand_candidato.profesion, cand_candidato.ciudad')
                 ->join('vac_vacante', 'vac_vacante.id = post_postulacion.vacante_id')
                 ->join('cand_candidato', 'cand_candidato.id = post_postulacion.candidato_id')
                 ->join('auth_user', 'auth_user.id = cand_candidato.user_id')

@@ -10,67 +10,63 @@
     <?php foreach ($postulaciones as $p): ?>
     <?php if (!empty($p['locked'])): ?>
     <div class="dash-card postulante-card" style="opacity:.8;cursor:default;">
-        <div class="postulante-avatar" style="background:var(--cx-border,#e2e8f0);color:#94a3b8;">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <div class="postulante-avatar-wrap">
+            <div class="postulante-avatar postulante-avatar-locked">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
         </div>
         <div class="postulante-info">
-            <h3 class="postulante-name" style="filter:blur(4px);">Candidato</h3>
-            <p class="postulante-meta">
-                <?= esc($p['profesion'] ?: 'Postulante') ?>
-            </p>
-            <div class="postulante-tags">
-                <span class="tag tag-vacante"><?= esc($p['vacante_titulo'] ?? '') ?></span>
+            <div class="postulante-top">
+                <h3 class="postulante-name" style="filter:blur(4px);">Candidato</h3>
                 <span class="tag" style="background:rgba(249,115,22,.15);color:#f97316;font-weight:700;">Plan Plus</span>
-                <?php if (!empty($p['requisitos_faltantes'])): ?>
-                <span class="tag" style="background:rgba(245,158,11,.15);color:#b45309;"
-                      title="No cumple requisitos obligatorios: <?= esc(implode(' · ', $p['requisitos_faltantes'])) ?>">
-                    ⚠ <?= count($p['requisitos_faltantes']) ?> advertencia<?= count($p['requisitos_faltantes']) > 1 ? 's' : '' ?>
-                </span>
-                <?php endif; ?>
             </div>
+            <div class="postulante-sub"><?= esc($p['profesion'] ?: 'Postulante') ?> · <?= esc($p['ciudad'] ?? 'Nicaragua') ?></div>
+            <div class="postulante-hint">Contrata un plan para ver su perfil completo y contactarlo</div>
         </div>
         <div class="postulante-score"></div>
         <div class="postulante-actions">
-            <p class="postulante-fecha-post"><?= isset($p['created_at']) ? date('d M Y', strtotime($p['created_at'])) : '' ?></p>
             <a href="<?= base_url('empresa/planes') ?>" class="postulante-ver-link" style="color:#f97316;font-weight:700;">
                 Ver planes
             </a>
         </div>
     </div>
     <?php continue; endif; ?>
+    <?php
+        $ini = mb_strtoupper(mb_substr(trim((string)($p['nombre'] ?? 'C')), 0, 1) . mb_substr(trim((string)($p['apellido'] ?? '')), 0, 1));
+        $estadoColors = [
+            'enviada' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+            'en_revision' => ['bg' => '#eff6ff', 'color' => '#1d4ed8'],
+            'entrevista' => ['bg' => '#f3e8ff', 'color' => '#7e22ce'],
+            'oferta' => ['bg' => '#fff7ed', 'color' => '#c2410c'],
+            'contratado' => ['bg' => '#ecfdf5', 'color' => '#047857'],
+            'rechazada' => ['bg' => '#f1f5f9', 'color' => '#64748b'],
+        ];
+        $ec = $estadoColors[$p['estado'] ?? 'enviada'] ?? $estadoColors['enviada'];
+        $estadoLabel = ['enviada' => 'Nueva', 'en_revision' => 'En revisión', 'entrevista' => 'Entrevista', 'oferta' => 'Oferta', 'contratado' => 'Contratado', 'rechazada' => 'Descartado'];
+    ?>
     <div class="dash-card postulante-card" onclick="window.location.href='<?= base_url('empresa/postulante/ver/' . $p['id']) ?>'">
-        <div class="postulante-avatar">
-            <?= strtoupper(substr($p['nombre'] ?? 'U', 0, 1)) ?>
+        <div class="postulante-avatar-wrap">
+            <div class="postulante-avatar"><?= esc($ini) ?></div>
+            <?php if (($p['estado'] ?? 'enviada') === 'enviada'): ?><span class="postulante-new-dot"></span><?php endif; ?>
         </div>
         <div class="postulante-info">
-            <h3 class="postulante-name"><?= esc(cxNombre(trim(($p['nombre'] ?? '') . ' ' . ($p['apellido'] ?? '')))) ?></h3>
-            <p class="postulante-meta">
-                <?= esc($p['email'] ?? '') ?>
-                <?php if (!empty($p['profesion'])): ?> · <?= esc($p['profesion']) ?><?php endif; ?>
-            </p>
-            <div class="postulante-tags">
-                <span class="tag tag-vacante"><?= esc($p['vacante_titulo'] ?? '') ?></span>
-                <?php
-                    $estadoColors = [
-                        'enviada' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
-                        'en_revision' => ['bg' => '#eff6ff', 'color' => '#1d4ed8'],
-                        'entrevista' => ['bg' => '#f3e8ff', 'color' => '#7e22ce'],
-                        'oferta' => ['bg' => '#fff7ed', 'color' => '#c2410c'],
-                        'contratado' => ['bg' => '#ecfdf5', 'color' => '#047857'],
-                        'rechazada' => ['bg' => '#f1f5f9', 'color' => '#64748b'],
-                    ];
-                    $ec = $estadoColors[$p['estado'] ?? 'enviada'] ?? $estadoColors['enviada'];
-                    $estadoLabel = ['enviada' => 'Nueva', 'en_revision' => 'En revisión', 'entrevista' => 'Entrevista', 'oferta' => 'Oferta', 'contratado' => 'Contratado', 'rechazada' => 'Descartado'];
-                ?>
+            <div class="postulante-top">
+                <h3 class="postulante-name"><?= esc(cxNombre(trim(($p['nombre'] ?? '') . ' ' . ($p['apellido'] ?? '')))) ?></h3>
                 <span class="tag" style="background:<?= $ec['bg'] ?>;color:<?= $ec['color'] ?>;"><?= esc($estadoLabel[$p['estado'] ?? 'enviada'] ?? $p['estado']) ?></span>
+                <?php if (!empty($p['requisitos_faltantes'])): ?>
+                <button type="button" class="postulante-warn" aria-label="Ver advertencias del candidato"
+                        title="No cumple: <?= esc(implode(' · ', $p['requisitos_faltantes'])) ?>"
+                        onclick="event.stopPropagation();">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </button>
+                <?php endif; ?>
+            </div>
+            <div class="postulante-sub"><?= esc($p['profesion'] ?: 'Candidato') ?> · <?= esc($p['ciudad'] ?? 'Nicaragua') ?></div>
+            <div class="postulante-meta2">
+                <span><?= esc($p['vacante_titulo'] ?? '') ?></span>
+                <span><?= isset($p['created_at']) ? date('d M Y', strtotime($p['created_at'])) : '' ?></span>
                 <?php if (!empty($p['puntaje_match'])): ?>
                 <span class="tag tag-match">Match: <?= number_format($p['puntaje_match'], 0) ?>%</span>
-                <?php endif; ?>
-                <?php if (!empty($p['requisitos_faltantes'])): ?>
-                <span class="tag" style="background:rgba(245,158,11,.15);color:#b45309;"
-                      title="No cumple requisitos obligatorios: <?= esc(implode(' · ', $p['requisitos_faltantes'])) ?>">
-                    ⚠ <?= esc(implode(', ', array_slice($p['requisitos_faltantes'], 0, 2))) ?><?= count($p['requisitos_faltantes']) > 2 ? ' +' . (count($p['requisitos_faltantes']) - 2) : '' ?>
-                </span>
                 <?php endif; ?>
             </div>
         </div>
@@ -99,12 +95,10 @@
             <?php endif; ?>
         </div>
         <div class="postulante-actions">
-            <p class="postulante-fecha-post"><?= isset($p['created_at']) ? date('d M Y', strtotime($p['created_at'])) : '' ?></p>
-            <div style="display:flex;gap:8px;align-items:center;">
+            <div style="display:flex;gap:10px;align-items:center;">
                 <form action="<?= base_url('empresa/chat/iniciar/' . (int)$p['id']) ?>" method="post" style="margin:0;" onclick="event.stopPropagation();">
                     <?= csrf_field() ?>
-                    <button type="submit" class="postulante-msg-btn" aria-label="Enviar mensaje a <?= esc($p['nombre']) ?>" title="Enviar mensaje"
-                            style="width:40px;height:40px;border-radius:12px;border:1px solid var(--cx-border,#E2E8F0);background:var(--cx-surface,#F8FAFC);color:#0FC6C2;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+                    <button type="submit" class="postulante-msg-btn" aria-label="Enviar mensaje a <?= esc($p['nombre']) ?>" title="Enviar mensaje">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     </button>
                 </form>
