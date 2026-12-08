@@ -136,4 +136,4 @@ test.md
 # Artefactos de verificacion UX (Playwright)
 .playwright-mcp/
 ux-shots/
-*.png
+/*.png
