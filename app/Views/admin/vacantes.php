@@ -78,7 +78,7 @@
                         <span><?= $v['total_postulantes'] ?> postulante(s)</span>
                     </div>
                     <span class="vac-admin-fecha">
-                        <?= $v['fecha_publicacion'] ? date('d M Y', strtotime($v['fecha_publicacion'])) : 'Borrador' ?>
+                        <?= date('d M Y', strtotime($v['fecha_publicacion'] ?? $v['created_at'] ?? 'now')) ?>
                     </span>
                 </div>
                 <div class="vac-admin-actions">

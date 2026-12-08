@@ -186,6 +186,7 @@ class EmpresaController extends BaseApiController
             'funciones'            => 'permit_empty|max_length[5000]',
             'moneda'               => 'permit_empty|in_list[NIO,USD]',
             'estado'               => 'permit_empty|in_list[borrador,publicada]',
+            'fecha_cierre'         => 'permit_empty|valid_date[Y-m-d]',
         ];
         if ($res = $this->validateApi($rules, $data)) {
             return $res;
@@ -266,6 +267,7 @@ class EmpresaController extends BaseApiController
             'tipo_contrato_id'     => !empty($data['tipo_contrato_id']) ? (int)$data['tipo_contrato_id'] : null,
             'estado'               => $estado,
             'fecha_publicacion'    => $estado === 'publicada' ? date('Y-m-d H:i:s') : null,
+            'fecha_cierre'         => !empty($data['fecha_cierre']) ? $data['fecha_cierre'] : null,
         ];
 
         $insertId = $vacanteModel->insert($insertData);
@@ -358,6 +360,7 @@ class EmpresaController extends BaseApiController
             'funciones'            => 'permit_empty|max_length[5000]',
             'moneda'               => 'permit_empty|in_list[NIO,USD]',
             'estado'               => 'permit_empty|in_list[borrador,publicada,cerrada,suspendida]',
+            'fecha_cierre'         => 'permit_empty|valid_date[Y-m-d]',
         ];
         if ($res = $this->validateApi($rules, $data)) {
             return $res;
@@ -373,7 +376,7 @@ class EmpresaController extends BaseApiController
             'titulo', 'descripcion', 'funciones', 'categoria_id', 'modalidad',
             'ciudad', 'region', 'latitud', 'longitud', 'salario_min', 'salario_max',
             'anios_experiencia', 'vacantes_disponibles', 'tipo_contrato_id', 'estado',
-            'moneda',
+            'moneda', 'fecha_cierre',
         ];
         $update = [];
         foreach ($campos as $campo) {

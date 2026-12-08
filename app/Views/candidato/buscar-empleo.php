@@ -121,7 +121,7 @@ $activos = (int)!empty($filtros['categoria']) + (int)!empty($filtros['modalidad'
                         <?php else: ?>
                             <div class="be-card-icon"><?= strtoupper(substr($v['empresa_nombre'] ?? $v['titulo'], 0, 1)) ?></div>
                         <?php endif; ?>
-                        <span class="be-card-date"><?= isset($v['fecha_publicacion']) ? date('d M', strtotime($v['fecha_publicacion'])) : '' ?></span>
+                        <span class="be-card-date"><?= date('d M', strtotime($v['fecha_publicacion'] ?? $v['created_at'] ?? 'now')) ?></span>
                     </div>
                     <h3 class="be-card-title"><?= esc($v['titulo']) ?></h3>
                     <?php if (!empty($v['empresa_nombre'])): ?>

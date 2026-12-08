@@ -265,6 +265,23 @@ class EmpresaController extends BaseController
             ->where('post_verificacion_proceso.estado', 'en_proceso')
             ->countAllResults();
 
+        // Heatmap de cumplimiento: un cuadro por postulante
+        $postulantes = $db->table('post_postulacion')
+            ->select('post_postulacion.id, post_postulacion.candidato_id, post_postulacion.estado, post_postulacion.created_at, post_postulacion.puntaje_match')
+            ->where('vacante_id', $id)
+            ->orderBy('post_postulacion.created_at', 'DESC')
+            ->get()->getResultArray();
+        $verCompleto = !function_exists('cxEmpresaVerPerfilCompleto') || cxEmpresaVerPerfilCompleto((int)$empresa['id']);
+        foreach ($postulantes as &$p) {
+            $score = function_exists('cxCumplimientoPostulante')
+                ? cxCumplimientoPostulante((int)$id, (int)$p['candidato_id'])
+                : null;
+            $p['cumplimiento'] = $score ?? (isset($p['puntaje_match']) ? (int)$p['puntaje_match'] : 100);
+            $p['locked'] = !$verCompleto && function_exists('cxIndicePostulacion')
+                && cxIndicePostulacion((int)$empresa['id'], (int)$p['id']) > 5;
+        }
+        unset($p);
+
         $sidebarSections = $this->getSidebarSections();
 
         $content = view('empresa/vacante-detalle', [
@@ -272,6 +289,7 @@ class EmpresaController extends BaseController
             'totalPostulantes' => $totalPostulantes,
             'postulantesVerificados' => $postulantesVerificados,
             'postulantesEnProceso' => $postulantesEnProceso,
+            'postulantesHeatmap' => $postulantes,
         ]);
 
         return view('layouts/panel', [
@@ -447,6 +465,7 @@ class EmpresaController extends BaseController
             'max_postulantes' => $this->request->getPost('max_postulantes') ?: 0,
             'estado' => $this->request->getPost('estado') ?: 'publicada',
             'fecha_publicacion' => ($this->request->getPost('estado') ?: 'publicada') === 'publicada' ? date('Y-m-d H:i:s') : null,
+            'fecha_cierre' => $this->request->getPost('fecha_cierre') ?: null,
         ];
 
         $vacanteModel->insert($vacanteData);

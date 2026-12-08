@@ -166,6 +166,10 @@ const VacanteDetalle: React.FC = () => {
       icon: briefcaseOutline, label: 'Experiencia',
       value: Number(vacante.anios_experiencia) === 0 ? 'No requerida' : `${vacante.anios_experiencia} ${Number(vacante.anios_experiencia) === 1 ? 'año' : 'años'}`,
     },
+    (vacante?.fecha_publicacion || vacante?.created_at) && {
+      icon: timeOutline, label: 'Publicada',
+      value: fmtFecha(vacante.fecha_publicacion || vacante.created_at),
+    },
     vacante?.fecha_cierre && {
       icon: timeOutline, label: 'Cierre',
       value: fmtFecha(vacante.fecha_cierre),

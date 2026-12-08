@@ -80,6 +80,10 @@
                 <input type="number" name="max_postulantes" class="form-control" placeholder="0" min="0" value="0">
             </div>
             <div class="form-group" style="min-width:160px;">
+                <label class="form-label">Fecha límite <small style="font-weight:400;color:#94a3b8;">(opcional)</small></label>
+                <input type="date" name="fecha_cierre" class="form-control" min="<?= date('Y-m-d') ?>">
+            </div>
+            <div class="form-group" style="min-width:160px;">
                 <label class="form-label">Estado</label>
                 <select name="estado" class="form-control">
                     <option value="publicada">Publicar ahora</option>

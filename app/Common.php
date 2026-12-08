@@ -188,6 +188,37 @@ if (! function_exists('cxRequisitosFaltantes')) {
     }
 
     /**
+     * Porcentaje de cumplimiento (0-100) de un candidato contra las
+     * validaciones automaticas de la vacante: requisitos obligatorios,
+     * habilidades obligatorias, años de experiencia y modalidad.
+     * Si la vacante no define nada verificable devuelve null (usar
+     * puntaje_match como fallback).
+     */
+    function cxCumplimientoPostulante(int $vacanteId, int $candidatoId): ?int
+    {
+        if ($vacanteId <= 0 || $candidatoId <= 0) {
+            return null;
+        }
+        $db = \Config\Database::connect();
+        $reqCount = $db->table('vac_requisito')
+            ->where('vacante_id', $vacanteId)->where('tipo', 'obligatorio')
+            ->countAllResults();
+        $habCount = $db->tableExists('vac_habilidad')
+            ? $db->table('vac_habilidad')->where('vacante_id', $vacanteId)->where('tipo', 'obligatorio')->countAllResults()
+            : 0;
+        $vac = $db->table('vac_vacante')->select('anios_experiencia')
+            ->where('id', $vacanteId)->get()->getRowArray();
+        // +1: la modalidad siempre se evalua; +1: años de experiencia si la vacante exige
+        $total = $reqCount + $habCount + 1 + (($vac['anios_experiencia'] ?? 0) > 0 ? 1 : 0);
+        if ($total <= 1 && $reqCount === 0 && $habCount === 0 && empty($vac['anios_experiencia'])) {
+            return null; // nada verificable
+        }
+        $faltan = cxRequisitosFaltantes($vacanteId, $candidatoId);
+        $score = (int) round(100 * max(0, $total - count($faltan)) / $total);
+        return max(0, min(100, $score));
+    }
+
+    /**
      * ¿La empresa tiene un plan activo con perfiles completos?
      */
     function cxEmpresaVerPerfilCompleto(int $empresaId): bool

@@ -45,7 +45,7 @@
     <div class="vd-meta">
         <div class="vd-meta-item">
             <span class="vd-meta-label">Publicado</span>
-            <span class="vd-meta-value"><?= isset($vacante['fecha_publicacion']) ? date('d M, Y', strtotime($vacante['fecha_publicacion'])) : 'N/A' ?></span>
+            <span class="vd-meta-value"><?= date('d M, Y', strtotime($vacante['fecha_publicacion'] ?? $vacante['created_at'] ?? 'now')) ?></span>
         </div>
         <div class="vd-meta-item">
             <span class="vd-meta-label">Cierra</span>
@@ -76,6 +76,44 @@
         <svg class="vd-bento-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
     </div>
 </div>
+
+<?php if (!empty($postulantesHeatmap)): ?>
+<div class="dash-card vd-section">
+    <div class="vd-hm-head">
+        <h3 class="vd-section-title" style="margin:0;">Cumplimiento por postulante</h3>
+        <span class="vd-hm-hint">Toca un cuadro para ver el perfil</span>
+    </div>
+    <div class="vd-heatmap">
+        <?php foreach ($postulantesHeatmap as $p):
+            $s = (int)($p['cumplimiento'] ?? 0);
+            $L = 93 - ($s * 0.55); // escala secuencial: claro (0%) -> oscuro (100%)
+            $fg = $s >= 45 ? '#ffffff' : '#0f766e';
+            if (!empty($p['locked'])): ?>
+            <a href="<?= base_url('empresa/planes') ?>" class="vd-hm-cell vd-hm-locked"
+               title="Candidato bloqueado - mejora tu plan" aria-label="Postulante bloqueado, ver planes">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </a>
+        <?php else: ?>
+            <a href="<?= base_url('empresa/postulante/ver/' . (int)$p['id']) ?>" class="vd-hm-cell"
+               style="background:hsl(181, 80%, <?= $L ?>%);color:<?= $fg ?>;"
+               title="Cumple <?= $s ?>% de los requisitos">
+                <?= $s ?>
+            </a>
+        <?php endif; endforeach; ?>
+    </div>
+    <div class="vd-hm-legend">
+        <span>Menos cumple</span>
+        <div class="vd-hm-scale">
+            <i style="background:hsl(181,80%,93%)"></i>
+            <i style="background:hsl(181,80%,77%)"></i>
+            <i style="background:hsl(181,80%,60%)"></i>
+            <i style="background:hsl(181,80%,45%)"></i>
+            <i style="background:hsl(181,80%,38%)"></i>
+        </div>
+        <span>Cumple mas</span>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php if (!empty($vacante['latitud']) && !empty($vacante['longitud'])): ?>
 <div class="dash-card vd-section">

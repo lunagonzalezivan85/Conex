@@ -44,7 +44,7 @@
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
             <p style="font-size:12px;color:var(--text-muted,#9ca3af);">
-                <?= isset($v['fecha_publicacion']) ? date('d M Y', strtotime($v['fecha_publicacion'])) : '' ?>
+                <?= date('d M Y', strtotime($v['fecha_publicacion'] ?? $v['created_at'] ?? 'now')) ?>
             </p>
             <div style="display:flex;gap:6px;">
                 <a href="<?= base_url('empresa/vacante/ver/' . $v['id']) ?>" class="btn btn-ghost btn-sm" style="font-size:12px;">Ver</a>

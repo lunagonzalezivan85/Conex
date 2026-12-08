@@ -105,6 +105,7 @@ const MisVacantes: React.FC = () => {
   const [moneda, setMoneda] = useState<'NIO' | 'USD'>('NIO');
   const [aniosExp, setAniosExp] = useState('0');
   const [numVacantes, setNumVacantes] = useState('1');
+  const [fechaCierre, setFechaCierre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [funciones, setFunciones] = useState('');
   const [reqCatalog, setReqCatalog] = useState<any[]>([]);
@@ -169,6 +170,7 @@ const MisVacantes: React.FC = () => {
     setMoneda('NIO');
     setAniosExp('0');
     setNumVacantes('1');
+    setFechaCierre('');
     setDescripcion('');
     setFunciones('');
     setReqSel({});
@@ -192,6 +194,7 @@ const MisVacantes: React.FC = () => {
       setMoneda(d.moneda === 'USD' ? 'USD' : 'NIO');
       setAniosExp(String(d.anios_experiencia ?? '0'));
       setNumVacantes(String(d.vacantes_disponibles ?? '1'));
+      setFechaCierre(d.fecha_cierre ? String(d.fecha_cierre).slice(0, 10) : '');
       setDescripcion(d.descripcion || '');
       setFunciones(d.funciones || '');
       const rSel: Record<number, 'obligatorio' | 'deseable'> = {};
@@ -261,6 +264,7 @@ const MisVacantes: React.FC = () => {
         moneda,
         anios_experiencia: Number(aniosExp) || 0,
         vacantes_disponibles: Number(numVacantes) || 1,
+        fecha_cierre: fechaCierre || null,
         descripcion: d,
         funciones: funciones.trim() || null,
         estado: 'publicada',
@@ -493,6 +497,10 @@ const MisVacantes: React.FC = () => {
                     <span><IonIcon icon={cashOutline} /> {monedaSimbolo(v.moneda)}{Number(v.salario_min || 0).toLocaleString()} - {monedaSimbolo(v.moneda)}{Number(v.salario_max).toLocaleString()} {v.moneda || 'NIO'}</span>
                   )}
                   <span><IonIcon icon={timeOutline} /> {v.vacantes_disponibles} plaza(s)</span>
+                  <span><IonIcon icon={timeOutline} /> Publicada {new Date(v.fecha_publicacion || v.created_at).toLocaleDateString('es-NI', { day: 'numeric', month: 'short' })}</span>
+                  {v.fecha_cierre && (
+                    <span style={{ color: '#F97316' }}><IonIcon icon={timeOutline} /> Cierra {new Date(v.fecha_cierre).toLocaleDateString('es-NI', { day: 'numeric', month: 'short' })}</span>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid #F1F5F9' }}>
@@ -736,6 +744,20 @@ const MisVacantes: React.FC = () => {
                     />
                   </IonItem>
                 </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--cx-muted)', display: 'block', marginBottom: 4 }}>
+                  Fecha límite para postularse <small style={{ fontWeight: 500 }}>(opcional)</small>
+                </label>
+                <IonItem className="auth-item" lines="none">
+                  <IonInput
+                    type="date"
+                    value={fechaCierre}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onIonInput={e => setFechaCierre(e.detail.value ?? '')}
+                  />
+                </IonItem>
               </div>
 
               {(reqCatalog.length > 0 || habCatalog.length > 0) && (
