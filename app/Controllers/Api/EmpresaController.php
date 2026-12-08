@@ -545,44 +545,9 @@ class EmpresaController extends BaseApiController
      */
     private function aplicarPaywallPostulantes(array &$postulaciones, int $empresaId): void
     {
-        $db = \Config\Database::connect();
-        $verCompleto = false;
-        if ($db->tableExists('crm_contrato') && $db->tableExists('crm_plan')) {
-            $plan = $db->table('crm_contrato')
-                ->select('crm_plan.ver_perfil_completo')
-                ->join('crm_plan', 'crm_plan.id = crm_contrato.plan_id')
-                ->where('crm_contrato.empresa_id', $empresaId)
-                ->where('crm_contrato.estado', 'activo')
-                ->orderBy('crm_contrato.id', 'DESC')
-                ->get()->getRowArray();
-            $verCompleto = !empty($plan['ver_perfil_completo']);
+        if (function_exists('cxAplicarPaywallPostulantes')) {
+            cxAplicarPaywallPostulantes($postulaciones, $empresaId, 5);
         }
-        if ($verCompleto) {
-            return;
-        }
-
-        $limite = 5;
-        $i = 0;
-        foreach ($postulaciones as &$p) {
-            $i++;
-            if ($i <= $limite) {
-                continue;
-            }
-            $p = [
-                'id'                   => $p['id'],
-                'vacante_id'           => $p['vacante_id'],
-                'candidato_id'         => $p['candidato_id'],
-                'estado'               => $p['estado'],
-                'created_at'           => $p['created_at'],
-                'profesion'            => $p['profesion'] ?? null,
-                'ciudad'               => $p['ciudad'] ?? null,
-                'anios_experiencia'    => $p['anios_experiencia'] ?? null,
-                'puntaje_match'        => $p['puntaje_match'] ?? null,
-                'requisitos_faltantes' => $p['requisitos_faltantes'] ?? [],
-                'locked'               => true,
-            ];
-        }
-        unset($p);
     }
 
     /**
@@ -840,6 +805,12 @@ class EmpresaController extends BaseApiController
                 ->get()->getRowArray();
 
             if ($postulacion && (int)$postulacion['empresa_id'] === (int)$empresa['id']) {
+                // Paywall: postulantes por encima del limite gratis no se contactan
+                if (function_exists('cxEmpresaVerPerfilCompleto') && function_exists('cxIndicePostulacion')
+                    && !cxEmpresaVerPerfilCompleto((int)$empresa['id'])
+                    && cxIndicePostulacion((int)$empresa['id'], (int)$postulacionId) > 5) {
+                    return $this->fail('Este postulante requiere un plan con perfiles completos', 403);
+                }
                 $candidatoId = (int)$postulacion['candidato_id'];
                 $vacanteTitulo = $postulacion['vacante_titulo'];
             } else {

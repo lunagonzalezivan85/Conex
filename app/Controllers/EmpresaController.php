@@ -571,6 +571,12 @@ class EmpresaController extends BaseController
                     $p['fecha_entrevista_empresa'] = $proceso['fecha_presentacion'] ?? null;
                 }
             }
+            unset($p);
+
+            // Paywall: plan gratis muestra los primeros 5 completos
+            if (function_exists('cxAplicarPaywallPostulantes')) {
+                cxAplicarPaywallPostulantes($postulaciones, (int)$empresa['id'], 5);
+            }
         }
 
         $sidebarSections = $this->getSidebarSections();
@@ -625,6 +631,13 @@ class EmpresaController extends BaseController
         $vacante = $db->table('vac_vacante')->where('id', $postulacion['vacante_id'])->get()->getRowArray();
         if (!$vacante || $vacante['empresa_id'] != $empresa['id']) {
             return redirect()->to('empresa/postulantes')->with('error', 'Postulacion no encontrada.');
+        }
+
+        // Paywall: postulantes por encima del limite gratis no se pueden ver
+        if (function_exists('cxEmpresaVerPerfilCompleto') && function_exists('cxIndicePostulacion')
+            && !cxEmpresaVerPerfilCompleto((int)$empresa['id'])
+            && cxIndicePostulacion((int)$empresa['id'], (int)$postulacionId) > 5) {
+            return redirect()->to('empresa/planes')->with('error', 'Este postulante esta disponible con un plan. Mejora tu plan para ver perfiles completos.');
         }
 
         $candidatoId = $postulacion['candidato_id'];

@@ -186,4 +186,81 @@ if (! function_exists('cxRequisitosFaltantes')) {
 
         return array_values(array_unique($faltan));
     }
+
+    /**
+     * ¿La empresa tiene un plan activo con perfiles completos?
+     */
+    function cxEmpresaVerPerfilCompleto(int $empresaId): bool
+    {
+        $db = \Config\Database::connect();
+        if (!$db->tableExists('crm_contrato') || !$db->tableExists('crm_plan')) {
+            return false;
+        }
+        $plan = $db->table('crm_contrato')
+            ->select('crm_plan.ver_perfil_completo')
+            ->join('crm_plan', 'crm_plan.id = crm_contrato.plan_id')
+            ->where('crm_contrato.empresa_id', $empresaId)
+            ->where('crm_contrato.estado', 'activo')
+            ->orderBy('crm_contrato.id', 'DESC')
+            ->get()->getRowArray();
+        return !empty($plan['ver_perfil_completo']);
+    }
+
+    /**
+     * Plan gratuito: los primeros N postulantes completos; el resto llega
+     * bloqueado (sin identidad ni contacto) hasta contratar plan con
+     * ver_perfil_completo. Misma regla en web y API.
+     */
+    function cxAplicarPaywallPostulantes(array &$postulaciones, int $empresaId, int $limite = 5): void
+    {
+        if (cxEmpresaVerPerfilCompleto($empresaId)) {
+            return;
+        }
+        $i = 0;
+        foreach ($postulaciones as &$p) {
+            $i++;
+            if ($i <= $limite) {
+                continue;
+            }
+            $p = [
+                'id'                   => $p['id'],
+                'vacante_id'           => $p['vacante_id'],
+                'candidato_id'         => $p['candidato_id'],
+                'estado'               => $p['estado'],
+                'created_at'           => $p['created_at'],
+                'vacante_titulo'       => $p['vacante_titulo'] ?? null,
+                'profesion'            => $p['profesion'] ?? null,
+                'ciudad'               => $p['ciudad'] ?? null,
+                'anios_experiencia'    => $p['anios_experiencia'] ?? null,
+                'puntaje_match'        => $p['puntaje_match'] ?? null,
+                'requisitos_faltantes' => $p['requisitos_faltantes'] ?? [],
+                'locked'               => true,
+            ];
+        }
+        unset($p);
+    }
+
+    /**
+     * Indice (1-based) de una postulacion dentro de la lista de la empresa
+     * ordenada por created_at DESC — mismo orden del listado/paywall.
+     */
+    function cxIndicePostulacion(int $empresaId, int $postulacionId): int
+    {
+        $db = \Config\Database::connect();
+        $ids = $db->table('post_postulacion')
+            ->select('post_postulacion.id')
+            ->join('vac_vacante', 'vac_vacante.id = post_postulacion.vacante_id')
+            ->where('vac_vacante.empresa_id', $empresaId)
+            ->where('post_postulacion.deleted_at IS NULL')
+            ->orderBy('post_postulacion.created_at', 'DESC')
+            ->get()->getResultArray();
+        $i = 0;
+        foreach ($ids as $row) {
+            $i++;
+            if ((int)$row['id'] === $postulacionId) {
+                return $i;
+            }
+        }
+        return 0;
+    }
 }

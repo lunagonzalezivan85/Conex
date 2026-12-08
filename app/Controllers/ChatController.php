@@ -291,6 +291,13 @@ class ChatController extends BaseController
             return redirect()->back()->with('error', 'Postulacion no encontrada.');
         }
 
+        // Paywall: postulantes por encima del limite gratis no se pueden contactar
+        if (function_exists('cxEmpresaVerPerfilCompleto') && function_exists('cxIndicePostulacion')
+            && !cxEmpresaVerPerfilCompleto((int)$empresa['id'])
+            && cxIndicePostulacion((int)$empresa['id'], (int)$postulacionId) > 5) {
+            return redirect()->to('empresa/planes')->with('error', 'Contactar a este postulante requiere un plan.');
+        }
+
         $candidatoId = (int)$postulacion['candidato_id'];
         $candidato = $db->table('cand_candidato')->where('id', $candidatoId)->get()->getRowArray();
         if (!$candidato) {

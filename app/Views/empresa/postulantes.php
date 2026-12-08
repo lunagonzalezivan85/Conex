@@ -8,6 +8,36 @@
 <?php if (!empty($postulaciones)): ?>
 <div class="postulantes-list">
     <?php foreach ($postulaciones as $p): ?>
+    <?php if (!empty($p['locked'])): ?>
+    <div class="dash-card postulante-card" style="opacity:.8;cursor:default;">
+        <div class="postulante-avatar" style="background:var(--cx-border,#e2e8f0);color:#94a3b8;">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div class="postulante-info">
+            <h3 class="postulante-name" style="filter:blur(4px);">Candidato</h3>
+            <p class="postulante-meta">
+                <?= esc($p['profesion'] ?: 'Postulante') ?>
+            </p>
+            <div class="postulante-tags">
+                <span class="tag tag-vacante"><?= esc($p['vacante_titulo'] ?? '') ?></span>
+                <span class="tag" style="background:rgba(249,115,22,.15);color:#f97316;font-weight:700;">Plan Plus</span>
+                <?php if (!empty($p['requisitos_faltantes'])): ?>
+                <span class="tag" style="background:rgba(245,158,11,.15);color:#b45309;"
+                      title="No cumple requisitos obligatorios: <?= esc(implode(' · ', $p['requisitos_faltantes'])) ?>">
+                    ⚠ <?= count($p['requisitos_faltantes']) ?> advertencia<?= count($p['requisitos_faltantes']) > 1 ? 's' : '' ?>
+                </span>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="postulante-score"></div>
+        <div class="postulante-actions">
+            <p class="postulante-fecha-post"><?= isset($p['created_at']) ? date('d M Y', strtotime($p['created_at'])) : '' ?></p>
+            <a href="<?= base_url('empresa/planes') ?>" class="postulante-ver-link" style="color:#f97316;font-weight:700;">
+                Ver planes
+            </a>
+        </div>
+    </div>
+    <?php continue; endif; ?>
     <div class="dash-card postulante-card" onclick="window.location.href='<?= base_url('empresa/postulante/ver/' . $p['id']) ?>'">
         <div class="postulante-avatar">
             <?= strtoupper(substr($p['nombre'] ?? 'U', 0, 1)) ?>
@@ -22,14 +52,15 @@
                 <span class="tag tag-vacante"><?= esc($p['vacante_titulo'] ?? '') ?></span>
                 <?php
                     $estadoColors = [
-                        'enviada' => ['bg' => '#f3f4f6', 'color' => '#6b7280'],
-                        'en_revision' => ['bg' => '#fef3c7', 'color' => '#d97706'],
-                        'aceptada' => ['bg' => '#dcfce7', 'color' => '#16a34a'],
-                        'rechazada' => ['bg' => '#fee2e2', 'color' => '#ef4444'],
-                        'descartada' => ['bg' => '#f3f4f6', 'color' => '#9ca3af'],
+                        'enviada' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+                        'en_revision' => ['bg' => '#eff6ff', 'color' => '#1d4ed8'],
+                        'entrevista' => ['bg' => '#f3e8ff', 'color' => '#7e22ce'],
+                        'oferta' => ['bg' => '#fff7ed', 'color' => '#c2410c'],
+                        'contratado' => ['bg' => '#ecfdf5', 'color' => '#047857'],
+                        'rechazada' => ['bg' => '#f1f5f9', 'color' => '#64748b'],
                     ];
                     $ec = $estadoColors[$p['estado'] ?? 'enviada'] ?? $estadoColors['enviada'];
-                    $estadoLabel = ['enviada' => 'Enviada', 'en_revision' => 'En revision', 'aceptada' => 'Aceptada', 'rechazada' => 'Rechazada', 'descartada' => 'Descartada'];
+                    $estadoLabel = ['enviada' => 'Nueva', 'en_revision' => 'En revisión', 'entrevista' => 'Entrevista', 'oferta' => 'Oferta', 'contratado' => 'Contratado', 'rechazada' => 'Descartado'];
                 ?>
                 <span class="tag" style="background:<?= $ec['bg'] ?>;color:<?= $ec['color'] ?>;"><?= esc($estadoLabel[$p['estado'] ?? 'enviada'] ?? $p['estado']) ?></span>
                 <?php if (!empty($p['puntaje_match'])): ?>
