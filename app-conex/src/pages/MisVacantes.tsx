@@ -13,6 +13,7 @@ import {
   chevronForward, eyeOutline, logoWhatsapp, documentTextOutline,
   callOutline, checkmarkOutline, gridOutline, laptopOutline,
   pencilOutline, lockClosedOutline, chevronDownOutline, chevronUpOutline,
+  warningOutline,
 } from 'ionicons/icons';
 import { empresaApi, vacantesApi, ApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -959,18 +960,26 @@ const MisVacantes: React.FC = () => {
                                 Contactado
                               </span>
                             )}
+                            {p.requisitos_faltantes && p.requisitos_faltantes.length > 0 && (
+                              <button
+                                type="button"
+                                className="cx-cand-warn-btn"
+                                aria-label="Ver advertencias del candidato"
+                                title="No cumple algunos requisitos"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  presentAlert({
+                                    header: 'No cumple requisitos',
+                                    subHeader: fullName,
+                                    message: p.requisitos_faltantes.map((r: string) => `• ${r}`).join('\n'),
+                                    buttons: ['Entendido'],
+                                  });
+                                }}
+                              >
+                                <IonIcon icon={warningOutline} />
+                              </button>
+                            )}
                           </div>
-
-                          {p.requisitos_faltantes && p.requisitos_faltantes.length > 0 && (
-                            <div style={{
-                              marginTop: 5, fontSize: 10, fontWeight: 700, color: '#B45309',
-                              background: 'rgba(245,158,11,.14)', border: '1px solid rgba(245,158,11,.35)',
-                              borderRadius: 8, padding: '3px 8px', display: 'inline-flex', alignItems: 'center', gap: 4,
-                            }}>
-                              <IonIcon icon={alertCircleOutline} style={{ fontSize: 12 }} />
-                              No cumple: {p.requisitos_faltantes.join(', ')}
-                            </div>
-                          )}
 
                           <div className="cx-cand-item-sub">
                             {toSentenceCase(p.profesion) || 'Sin profesión indicada'} · {p.ciudad || 'Ubicación no especificada'}
