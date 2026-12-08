@@ -531,6 +531,56 @@ class AuthController extends BaseApiController
      * POST /api/usuario/eliminar-cuenta — baja y borrado definitivo de cuenta del usuario actual.
      * En estricto cumplimiento de la Cláusula 6 de la Política de Privacidad de CONEX.
      */
+    /**
+     * POST /api/auth/recuperar — solicitud publica de restablecer contrasena.
+     * Crea una notificacion para los asesores/admin para que gestionen el
+     * reset manual via panel (y contacten al usuario por telefono/WhatsApp).
+     * Responde siempre igual para no revelar si la cuenta existe.
+     */
+    public function recuperar()
+    {
+        $identificador = trim((string)($this->request->getPost('identificador') ?? $this->request->getJSON(true)['identificador'] ?? ''));
+        if ($identificador === '') {
+            return $this->fail('Ingresa tu usuario, correo o teléfono', 422);
+        }
+
+        $db = \Config\Database::connect();
+        $soloDigitos = preg_replace('/\D/', '', $identificador);
+        $ultimos8 = strlen($soloDigitos) >= 8 ? substr($soloDigitos, -8) : null;
+
+        $builder = $db->table('auth_user')
+            ->groupStart()
+            ->where('usuario', $identificador)
+            ->orWhere('email', $identificador);
+        if ($ultimos8) {
+            $builder->orLike("REPLACE(REPLACE(REPLACE(REPLACE(telefono,' ',''),'-',''),'+',''),'(','')", $ultimos8);
+        }
+        $user = $builder->groupEnd()->where('deleted_at', null)->get()->getRowArray();
+
+        if ($user && function_exists('cxNotificar')) {
+            $staff = $db->table('auth_user')
+                ->select('id')
+                ->whereIn('role_id', [1, 2])
+                ->where('estado', 'activo')
+                ->where('deleted_at', null)
+                ->get()->getResultArray();
+            $nombre = trim(($user['nombre'] ?? '') . ' ' . ($user['apellido'] ?? ''));
+            foreach ($staff as $s) {
+                cxNotificar(
+                    (int)$s['id'],
+                    'sistema',
+                    'Solicitud de recuperación de contraseña',
+                    "{$nombre} (@{$user['usuario']}) pidió restablecer su contraseña. Contactar al {$user['telefono']} y usar Admin > Usuarios > Reset password.",
+                    '/admin/usuarios'
+                );
+            }
+        }
+
+        return $this->ok([
+            'message' => 'Si la cuenta existe, un asesor te contactará para restablecer tu acceso.',
+        ]);
+    }
+
     public function eliminarCuenta()
     {
         $user = $this->authUser();

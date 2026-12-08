@@ -110,6 +110,7 @@ $routes->options('api/(:any)', function () {
 $routes->post('api/login', 'Api\AuthController::login', ['filter' => 'apiRate:5,60']);
 $routes->post('api/register', 'Api\AuthController::register', ['filter' => 'apiRate:5,60']);
 $routes->post('api/auth/google', 'Api\AuthController::googleLogin', ['filter' => 'apiRate:10,60']);
+$routes->post('api/auth/recuperar', 'Api\AuthController::recuperar', ['filter' => 'apiRate:5,60']);
 
 // Rutas autenticadas con Bearer token (120 req/min por IP+endpoint)
 $routes->group('api', ['filter' => ['apiAuth', 'apiRate:120,60']], function ($routes) {
@@ -165,6 +166,7 @@ $routes->group('api', ['filter' => ['apiAuth', 'apiRate:120,60']], function ($ro
     $routes->get('empresa/perfil', 'Api\EmpresaController::perfil');
     $routes->post('empresa/perfil', 'Api\EmpresaController::actualizarPerfil');
     $routes->get('empresa/vacantes', 'Api\EmpresaController::vacantes');
+    $routes->get('empresa/vacantes/(:num)', 'Api\EmpresaController::vacanteDetalle/$1');
     $routes->post('empresa/vacantes', 'Api\EmpresaController::crearVacante');
     $routes->put('empresa/vacantes/(:num)', 'Api\EmpresaController::actualizarVacante/$1');
     $routes->post('empresa/vacantes/(:num)', 'Api\EmpresaController::actualizarVacante/$1');

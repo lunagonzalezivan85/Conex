@@ -333,6 +333,7 @@ class EmpresaController extends BaseApiController
             return $this->fail('Vacante no encontrada', 404);
         }
 
+        $db = \Config\Database::connect();
         $data = $this->body();
         foreach (['salario_min', 'salario_max', 'region', 'latitud', 'longitud', 'funciones', 'tipo_contrato_id'] as $f) {
             if (isset($data[$f]) && $data[$f] === '') {
@@ -389,7 +390,72 @@ class EmpresaController extends BaseApiController
             $vacanteModel->update((int)$id, $update);
         }
 
+        // Sync de requisitos si el cliente envia la lista completa
+        if (isset($data['requisitos']) && is_array($data['requisitos']) && $db->tableExists('vac_requisito')) {
+            $db->table('vac_requisito')->where('vacante_id', (int)$id)->delete();
+            foreach ($data['requisitos'] as $req) {
+                if (empty($req['requisito_id']) && empty($req['habilidad_id']) && empty($req['nivel_educacion_id']) && empty($req['descripcion'])) {
+                    continue;
+                }
+                $db->table('vac_requisito')->insert([
+                    'vacante_id'         => (int)$id,
+                    'requisito_id'       => !empty($req['requisito_id']) ? (int)$req['requisito_id'] : null,
+                    'habilidad_id'       => !empty($req['habilidad_id']) ? (int)$req['habilidad_id'] : null,
+                    'nivel_educacion_id' => !empty($req['nivel_educacion_id']) ? (int)$req['nivel_educacion_id'] : null,
+                    'descripcion'        => !empty($req['descripcion']) ? trim($req['descripcion']) : null,
+                    'tipo'               => in_array($req['tipo'] ?? '', ['obligatorio', 'deseable']) ? $req['tipo'] : 'obligatorio',
+                    'created_at'         => date('Y-m-d H:i:s'),
+                    'updated_at'         => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+        if (isset($data['habilidades']) && is_array($data['habilidades']) && $db->tableExists('vac_habilidad')) {
+            $db->table('vac_habilidad')->where('vacante_id', (int)$id)->delete();
+            foreach ($data['habilidades'] as $hab) {
+                if (empty($hab['habilidad_id'])) {
+                    continue;
+                }
+                $db->table('vac_habilidad')->insert([
+                    'vacante_id'      => (int)$id,
+                    'habilidad_id'    => (int)$hab['habilidad_id'],
+                    'nivel_requerido' => in_array($hab['nivel_requerido'] ?? '', ['basico', 'intermedio', 'avanzado', 'experto']) ? $hab['nivel_requerido'] : 'intermedio',
+                    'tipo'            => in_array($hab['tipo'] ?? '', ['obligatorio', 'deseable']) ? $hab['tipo'] : 'obligatorio',
+                    'created_at'      => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+
         return $this->ok(['message' => 'Vacante actualizada', 'data' => $vacanteModel->find((int)$id)]);
+    }
+
+    /**
+     * GET /api/empresa/vacantes/{id} — detalle propio con requisitos para edicion.
+     */
+    public function vacanteDetalle($id)
+    {
+        if ($res = $this->requireRole(['empresa'])) {
+            return $res;
+        }
+        $empresa = $this->getEmpresa();
+        if (!$empresa) {
+            return $this->fail('Completa primero el perfil de tu empresa', 422);
+        }
+
+        $db = \Config\Database::connect();
+        $vacante = (new VacanteModel())->find((int)$id);
+        if (!$vacante || (int)$vacante['empresa_id'] !== (int)$empresa['id']) {
+            return $this->fail('Vacante no encontrada', 404);
+        }
+
+        $vacante['requisitos'] = $db->table('vac_requisito')
+            ->select('requisito_id, habilidad_id, nivel_educacion_id, descripcion, tipo')
+            ->where('vacante_id', (int)$id)->get()->getResultArray();
+        $vacante['habilidades'] = $db->tableExists('vac_habilidad')
+            ? $db->table('vac_habilidad')->select('habilidad_id, nivel_requerido, tipo')
+                ->where('vacante_id', (int)$id)->get()->getResultArray()
+            : [];
+
+        return $this->ok(['data' => $vacante]);
     }
 
     /**
@@ -467,7 +533,56 @@ class EmpresaController extends BaseApiController
         }
         unset($p);
 
+        $this->aplicarPaywallPostulantes($postulaciones, (int)$empresa['id']);
+
         return $this->ok(['data' => $postulaciones]);
+    }
+
+    /**
+     * Plan gratuito: se muestran los primeros 5 postulantes completos;
+     * el resto llega bloqueado (sin identidad ni contacto) hasta que
+     * la empresa contrate un plan con ver_perfil_completo.
+     */
+    private function aplicarPaywallPostulantes(array &$postulaciones, int $empresaId): void
+    {
+        $db = \Config\Database::connect();
+        $verCompleto = false;
+        if ($db->tableExists('crm_contrato') && $db->tableExists('crm_plan')) {
+            $plan = $db->table('crm_contrato')
+                ->select('crm_plan.ver_perfil_completo')
+                ->join('crm_plan', 'crm_plan.id = crm_contrato.plan_id')
+                ->where('crm_contrato.empresa_id', $empresaId)
+                ->where('crm_contrato.estado', 'activo')
+                ->orderBy('crm_contrato.id', 'DESC')
+                ->get()->getRowArray();
+            $verCompleto = !empty($plan['ver_perfil_completo']);
+        }
+        if ($verCompleto) {
+            return;
+        }
+
+        $limite = 5;
+        $i = 0;
+        foreach ($postulaciones as &$p) {
+            $i++;
+            if ($i <= $limite) {
+                continue;
+            }
+            $p = [
+                'id'                   => $p['id'],
+                'vacante_id'           => $p['vacante_id'],
+                'candidato_id'         => $p['candidato_id'],
+                'estado'               => $p['estado'],
+                'created_at'           => $p['created_at'],
+                'profesion'            => $p['profesion'] ?? null,
+                'ciudad'               => $p['ciudad'] ?? null,
+                'anios_experiencia'    => $p['anios_experiencia'] ?? null,
+                'puntaje_match'        => $p['puntaje_match'] ?? null,
+                'requisitos_faltantes' => $p['requisitos_faltantes'] ?? [],
+                'locked'               => true,
+            ];
+        }
+        unset($p);
     }
 
     /**
@@ -687,6 +802,8 @@ class EmpresaController extends BaseApiController
             }
         }
         unset($p);
+
+        $this->aplicarPaywallPostulantes($postulantes, (int)$empresa['id']);
 
         return $this->ok(['data' => $postulantes]);
     }

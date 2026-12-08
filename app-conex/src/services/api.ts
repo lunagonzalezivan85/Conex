@@ -149,6 +149,8 @@ export const authApi = {
     }),
   logout: () => api('/logout', { method: 'POST' }),
   me: () => api<{ user: ApiUser }>('/me'),
+  recuperar: (identificador: string) =>
+    api<{ message: string }>('/auth/recuperar', { method: 'POST', auth: false, body: { identificador } }),
 };
 
 export const vacantesApi = {
@@ -310,6 +312,7 @@ export const empresaApi = {
     api<{ message: string; vacante_id: number; slug: string }>('/empresa/vacantes', { method: 'POST', body: data }),
   actualizarVacante: (id: number, data: Record<string, any>) =>
     api<{ message: string; data: any }>(`/empresa/vacantes/${id}`, { method: 'PUT', body: data }),
+  vacante: (id: number) => api<{ data: any }>(`/empresa/vacantes/${id}`),
   eliminarVacante: (id: number) =>
     api<{ message: string; vacante_id?: number }>(`/empresa/vacantes/${id}`, { method: 'DELETE' }),
   postulaciones: (vacanteId: number) =>

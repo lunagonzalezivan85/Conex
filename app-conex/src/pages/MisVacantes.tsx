@@ -12,6 +12,7 @@ import {
   chatbubbleEllipsesOutline, alertCircleOutline, trashOutline,
   chevronForward, eyeOutline, logoWhatsapp, documentTextOutline,
   callOutline, checkmarkOutline, gridOutline, laptopOutline,
+  pencilOutline, lockClosedOutline, chevronDownOutline, chevronUpOutline,
 } from 'ionicons/icons';
 import { empresaApi, vacantesApi, ApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -109,6 +110,9 @@ const MisVacantes: React.FC = () => {
   const [habCatalog, setHabCatalog] = useState<any[]>([]);
   const [reqSel, setReqSel] = useState<Record<number, 'obligatorio' | 'deseable'>>({});
   const [habSel, setHabSel] = useState<Record<number, 'obligatorio' | 'deseable'>>({});
+  const [showReqAvanzado, setShowReqAvanzado] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
 
   // Modal Ver Postulantes
   const [vacanteSel, setVacanteSel] = useState<any | null>(null);
@@ -154,12 +158,62 @@ const MisVacantes: React.FC = () => {
     e.detail.complete();
   };
 
+  const resetForm = () => {
+    setTitulo('');
+    setCategoriaId('');
+    setModalidad('presencial');
+    setCiudad('Managua');
+    setSalarioMin('');
+    setSalarioMax('');
+    setMoneda('NIO');
+    setAniosExp('0');
+    setNumVacantes('1');
+    setDescripcion('');
+    setFunciones('');
+    setReqSel({});
+    setHabSel({});
+    setShowReqAvanzado(false);
+    setEditingId(null);
+    setErrorCrear('');
+  };
+
+  const abrirEditar = async (v: any) => {
+    setLoadingEdit(true);
+    try {
+      const res = await empresaApi.vacante(v.id);
+      const d = res?.data || v;
+      setTitulo(d.titulo || '');
+      setCategoriaId(d.categoria_id || '');
+      setModalidad(d.modalidad || 'presencial');
+      setCiudad(d.ciudad || 'Managua');
+      setSalarioMin(d.salario_min ? Number(d.salario_min).toLocaleString() : '');
+      setSalarioMax(d.salario_max ? Number(d.salario_max).toLocaleString() : '');
+      setMoneda(d.moneda === 'USD' ? 'USD' : 'NIO');
+      setAniosExp(String(d.anios_experiencia ?? '0'));
+      setNumVacantes(String(d.vacantes_disponibles ?? '1'));
+      setDescripcion(d.descripcion || '');
+      setFunciones(d.funciones || '');
+      const rSel: Record<number, 'obligatorio' | 'deseable'> = {};
+      (d.requisitos || []).forEach((r: any) => { if (r.requisito_id) rSel[r.requisito_id] = r.tipo === 'deseable' ? 'deseable' : 'obligatorio'; });
+      setReqSel(rSel);
+      const hSel: Record<number, 'obligatorio' | 'deseable'> = {};
+      (d.habilidades || []).forEach((h: any) => { if (h.habilidad_id) hSel[h.habilidad_id] = h.tipo === 'deseable' ? 'deseable' : 'obligatorio'; });
+      setHabSel(hSel);
+      setEditingId(v.id);
+      setShowCrear(true);
+    } catch {
+      presentToast({ message: 'No se pudo cargar la vacante para editar', duration: 2500, color: 'danger' });
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
+
   const handleCrearVacante = async (e?: React.FormEvent) => {
     if (e && e.preventDefault) e.preventDefault();
     if (busyCrear) return;
     setErrorCrear('');
 
-    if (vacantes.length >= 5) {
+    if (!editingId && vacantes.length >= 5) {
       setErrorCrear('Has alcanzado el límite de 5 vacantes de tu mes de prueba gratuito. Consulta planes para ampliar.');
       return;
     }
@@ -196,7 +250,7 @@ const MisVacantes: React.FC = () => {
 
     setBusyCrear(true);
     try {
-      await empresaApi.crearVacante({
+      const payload = {
         titulo: toSentenceCase(t),
         categoria_id: Number(categoriaId),
         modalidad,
@@ -211,18 +265,16 @@ const MisVacantes: React.FC = () => {
         estado: 'publicada',
         requisitos: Object.entries(reqSel).map(([id, tipo]) => ({ requisito_id: Number(id), tipo })),
         habilidades: Object.entries(habSel).map(([id, tipo]) => ({ habilidad_id: Number(id), tipo })),
-      });
+      };
+      if (editingId) {
+        await empresaApi.actualizarVacante(editingId, payload);
+      } else {
+        await empresaApi.crearVacante(payload);
+      }
 
-      presentToast({ message: '¡Vacante publicada con éxito!', duration: 2500, color: 'success' });
+      presentToast({ message: editingId ? '¡Vacante actualizada!' : '¡Vacante publicada con éxito!', duration: 2500, color: 'success' });
       setShowCrear(false);
-      // Reset form
-      setTitulo('');
-      setDescripcion('');
-      setFunciones('');
-      setSalarioMin('');
-      setSalarioMax('');
-      setReqSel({});
-      setHabSel({});
+      resetForm();
       cargar();
     } catch (err) {
       const e = err as ApiError;
@@ -468,6 +520,49 @@ const MisVacantes: React.FC = () => {
                     >
                       <IonIcon icon={peopleOutline} style={{ fontSize: 22 }} />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => abrirEditar(v)}
+                      disabled={loadingEdit}
+                      aria-label="Editar vacante"
+                      title="Editar vacante"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        border: '1px solid var(--cx-navy)',
+                        background: 'rgba(27,42,74,.08)',
+                        color: 'var(--cx-navy)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {loadingEdit ? <IonSpinner name="crescent" style={{ width: 18, height: 18 }} /> : <IonIcon icon={pencilOutline} style={{ fontSize: 20 }} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/app/vacante/${v.slug || v.id}`)}
+                      aria-label="Vista previa de la vacante"
+                      title="Vista previa de la vacante"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        border: '1px solid var(--cx-navy)',
+                        background: 'rgba(27,42,74,.08)',
+                        color: 'var(--cx-navy)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <IonIcon icon={eyeOutline} style={{ fontSize: 22 }} />
+                    </button>
                     <IonButton
                       size="small"
                       fill="clear"
@@ -491,10 +586,10 @@ const MisVacantes: React.FC = () => {
         )}
 
         {/* Modal Crear Vacante */}
-        <IonModal isOpen={showCrear} onDidDismiss={() => setShowCrear(false)}>
+        <IonModal isOpen={showCrear} onDidDismiss={() => { setShowCrear(false); resetForm(); }}>
           <IonHeader>
             <IonToolbar>
-              <IonTitle style={{ fontSize: 17, fontWeight: 700 }}>Nueva Vacante de Empleo</IonTitle>
+              <IonTitle style={{ fontSize: 17, fontWeight: 700 }}>{editingId ? 'Editar Vacante' : 'Nueva Vacante de Empleo'}</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowCrear(false)}>
                 <IonIcon icon={closeOutline} />
               </IonButton>
@@ -642,7 +737,22 @@ const MisVacantes: React.FC = () => {
                 </div>
               </div>
 
-              {reqCatalog.length > 0 && (
+              {(reqCatalog.length > 0 || habCatalog.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setShowReqAvanzado(s => !s)}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '10px 12px', marginBottom: 8, borderRadius: 12,
+                    border: '1px solid var(--cx-border)', background: 'var(--cx-surface)',
+                    color: 'var(--ion-text-color)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                  }}
+                >
+                  <span>Requisitos y habilidades <small style={{ fontWeight: 500, color: 'var(--cx-muted)' }}>(opcional)</small></span>
+                  <IonIcon icon={showReqAvanzado ? chevronUpOutline : chevronDownOutline} style={{ fontSize: 18, color: 'var(--cx-muted)' }} />
+                </button>
+              )}
+              {showReqAvanzado && reqCatalog.length > 0 && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--ion-text-color)', display: 'block', marginBottom: 4 }}>
                     Requisitos de la vacante
@@ -675,7 +785,7 @@ const MisVacantes: React.FC = () => {
                 </div>
               )}
 
-              {habCatalog.length > 0 && (
+              {showReqAvanzado && habCatalog.length > 0 && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--ion-text-color)', display: 'block', marginBottom: 4 }}>
                     Habilidades requeridas
@@ -750,7 +860,7 @@ const MisVacantes: React.FC = () => {
                 className="auth-btn"
                 style={{ marginTop: 16 }}
               >
-                {busyCrear ? <IonSpinner name="crescent" /> : 'Publicar Vacante'}
+                {busyCrear ? <IonSpinner name="crescent" /> : (editingId ? 'Guardar Cambios' : 'Publicar Vacante')}
               </IonButton>
             </form>
           </IonContent>
@@ -789,6 +899,32 @@ const MisVacantes: React.FC = () => {
 
                 <div className="cx-cand-list">
                   {postulantes.map(p => {
+                    if (p.locked) {
+                      return (
+                        <div key={p.id} className="cx-cand-item" style={{ opacity: 0.75 }}>
+                          <div className="cx-cand-item-avatar-wrap">
+                            <div className="cx-cand-item-avatar-fallback" style={{ background: 'var(--cx-border)' }}>
+                              <IonIcon icon={lockClosedOutline} style={{ fontSize: 20, color: 'var(--cx-muted)' }} />
+                            </div>
+                          </div>
+                          <div className="cx-cand-item-info">
+                            <div className="cx-cand-item-top">
+                              <strong className="cx-cand-item-name" style={{ filter: 'blur(4px)' }}>Candidato</strong>
+                              <span className="cx-cand-badge" style={{ background: 'rgba(249,115,22,.15)', color: '#F97316' }}>Plan Plus</span>
+                            </div>
+                            <div className="cx-cand-item-sub">
+                              {toSentenceCase(p.profesion) || 'Postulante'} · {p.ciudad || 'Nicaragua'}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--cx-muted)', marginTop: 3 }}>
+                              Contrata un plan para ver su perfil completo y contactarlo
+                            </div>
+                          </div>
+                          <div className="cx-cand-item-arrow">
+                            <IonIcon icon={lockClosedOutline} style={{ color: '#F97316' }} />
+                          </div>
+                        </div>
+                      );
+                    }
                     const fullName = toUpperName(`${p.nombre || ''} ${p.apellido || ''}`.trim()) || 'Candidato';
                     const initials = getInitials(fullName);
                     const avatarUrl = p.avatar ? (p.avatar.startsWith('http') ? p.avatar : `/uploads/${p.avatar}`) : null;
