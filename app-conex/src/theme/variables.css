@@ -73,6 +73,7 @@
     --cx-surface: rgba(255, 255, 255, 0.05);
     --cx-border: rgba(255, 255, 255, 0.1);
     --cx-muted: #e2e8f0;
+    --cx-navy: #8FA3CC;
     --cx-turq-text: #0FC6C2;
     --cx-grad: linear-gradient(135deg, #2a3d63, #0FC6C2);
   }
