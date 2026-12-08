@@ -125,6 +125,7 @@ const Perfil: React.FC = () => {
 
   const [selectedSkills, setSelectedSkills] = useState<{ habilidad_id: number; nivel: string }[]>([]);
   const [skillCatFilter, setSkillCatFilter] = useState<number | ''>('');
+  const [skillSearch, setSkillSearch] = useState('');
   const [selectedIdiomas, setSelectedIdiomas] = useState<{ idioma_id?: number; nombre: string; nivel: string }[]>([]);
 
   const [empForm, setEmpForm] = useState({
@@ -646,9 +647,11 @@ const Perfil: React.FC = () => {
   const initials = `${(uInfo.nombre || '')[0] || ''}${(uInfo.apellido || '')[0] || ''}`.toUpperCase();
   const porcentaje = user.role === 'candidato' ? Number(cand?.porcentaje_perfil ?? 0) : null;
 
-  const filteredSkills = skillCatFilter
-    ? catalogoHabilidades.filter(h => Number(h.categoria_id) === Number(skillCatFilter))
-    : catalogoHabilidades;
+  const filteredSkills = skillSearch.trim()
+    ? catalogoHabilidades.filter(h => (h.nombre || '').toLowerCase().includes(skillSearch.trim().toLowerCase()))
+    : skillCatFilter
+      ? catalogoHabilidades.filter(h => Number(h.categoria_id) === Number(skillCatFilter))
+      : catalogoHabilidades;
 
   return (
     <IonPage>
@@ -1340,6 +1343,35 @@ const Perfil: React.FC = () => {
             </div>
 
             <div className="pf-form">
+              <label className="pf-label">Buscar habilidad
+                <input
+                  type="text"
+                  placeholder="Escribe para filtrar (ej: ventas, soldadura...)"
+                  value={skillSearch}
+                  onChange={e => setSkillSearch(e.target.value)}
+                />
+              </label>
+
+              {selectedSkills.length > 0 && (
+                <div className="pf-label">Seleccionadas ({selectedSkills.length})
+                  <div className="fm-pills">
+                    {selectedSkills.map(s => {
+                      const h = catalogoHabilidades.find((x: any) => Number(x.id) === Number(s.habilidad_id));
+                      return (
+                        <button
+                          type="button"
+                          key={s.habilidad_id}
+                          className="fm-pill active"
+                          onClick={() => toggleSkill(s.habilidad_id)}
+                        >
+                          {h?.nombre || `#${s.habilidad_id}`} ✕
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="pf-label">Filtrar por categoría
                 <div className="fm-pills">
                   <button
@@ -1364,6 +1396,9 @@ const Perfil: React.FC = () => {
 
               <div className="pf-label">Toca para seleccionar tus habilidades
                 <div className="fm-pills">
+                  {filteredSkills.length === 0 && (
+                    <p className="pf-hint">Sin resultados para "{skillSearch}"</p>
+                  )}
                   {filteredSkills.map((h: any) => {
                     const active = selectedSkills.some(s => s.habilidad_id === Number(h.id));
                     return (

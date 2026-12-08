@@ -88,6 +88,7 @@ $routes->get('/empresa/vacante/cerrar/(:num)', 'EmpresaController::cerrarVacante
 $routes->get('/empresa/postulantes', 'EmpresaController::postulantes');
 $routes->get('/empresa/postulante/ver/(:num)', 'EmpresaController::verPostulante/$1');
 $routes->post('/empresa/postulante/estado/(:num)', 'EmpresaController::cambiarEstadoPostulante/$1');
+$routes->get('/empresa/cv/(:num)', 'EmpresaController::descargarCv/$1');
 $routes->get('/empresa/perfil', 'EmpresaController::perfil');
 $routes->post('/empresa/perfil', 'EmpresaController::guardarPerfil');
 $routes->get('/empresa/atencion', 'EmpresaController::atencionCliente');

@@ -15,7 +15,7 @@ import {
   pencilOutline, lockClosedOutline, chevronDownOutline, chevronUpOutline,
   warningOutline,
 } from 'ionicons/icons';
-import { empresaApi, vacantesApi, ApiError } from '../services/api';
+import { empresaApi, vacantesApi, ApiError, getToken } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import '../theme/app.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
@@ -1193,14 +1193,17 @@ const MisVacantes: React.FC = () => {
 
                 {postulanteSel.cv_url && (
                   <div className="cx-cand-card">
-                    <a
-                      href={postulanteSel.cv_url.startsWith('http') ? postulanteSel.cv_url : `/uploads/${postulanteSel.cv_url}`}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
                       className="cx-cand-cv-btn"
+                      onClick={async () => {
+                        const t = await getToken();
+                        const url = postulanteSel.cv_url + (t ? `?token=${encodeURIComponent(t)}` : '');
+                        window.open(url, '_blank');
+                      }}
                     >
                       <IonIcon icon={documentTextOutline} /> Ver Curriculum Vitae (CV)
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>

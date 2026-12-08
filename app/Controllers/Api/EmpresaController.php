@@ -512,7 +512,7 @@ class EmpresaController extends BaseApiController
                 cand_candidato.sobre_mi, cand_candidato.salario_esperado_usd AS salario_deseado,
                 ne.anios_minimos AS anios_experiencia, ne.nombre AS nivel_experiencia,
                 (SELECT e.titulo FROM cand_educacion e WHERE e.candidato_id = cand_candidato.id ORDER BY e.id DESC LIMIT 1) AS titulo_academico,
-                (SELECT cv.archivo_path FROM cand_cv cv WHERE cv.candidato_id = cand_candidato.id ORDER BY cv.es_principal DESC, cv.id DESC LIMIT 1) AS cv_url,
+                (SELECT cv.id FROM cand_cv cv WHERE cv.candidato_id = cand_candidato.id ORDER BY cv.es_principal DESC, cv.id DESC LIMIT 1) AS cv_id,
                 sc.id AS contacto_id, sc.estado AS contacto_estado,
                 EXISTS(SELECT 1 FROM srv_contacto_mensaje cm WHERE cm.contacto_id = sc.id AND cm.emisor_tipo = \'cliente\') AS contactado')
             ->join('cand_candidato', 'cand_candidato.id = post_postulacion.candidato_id', 'left')
@@ -530,6 +530,7 @@ class EmpresaController extends BaseApiController
             $p['requisitos_faltantes'] = function_exists('cxRequisitosFaltantes')
                 ? cxRequisitosFaltantes((int)$vacanteId, (int)$p['candidato_id'])
                 : [];
+            $p['cv_url'] = !empty($p['cv_id']) ? base_url('api/cv/' . (int)$p['cv_id']) : null;
         }
         unset($p);
 

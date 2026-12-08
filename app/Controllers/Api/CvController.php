@@ -30,9 +30,11 @@ class CvController extends BaseApiController
             $empresa = \Config\Database::connect()->table('emp_empresa')
                 ->where('user_id', $user['id'])->get()->getRowArray();
             if ($empresa) {
+                // El detalle del postulante muestra todos los CVs del candidato;
+                // basta que el candidato este postulado a una vacante de la empresa.
                 $permitido = \Config\Database::connect()->table('post_postulacion')
                     ->join('vac_vacante', 'vac_vacante.id = post_postulacion.vacante_id')
-                    ->where('post_postulacion.cv_id', $cv['id'])
+                    ->where('post_postulacion.candidato_id', $cv['candidato_id'])
                     ->where('vac_vacante.empresa_id', $empresa['id'])
                     ->countAllResults() > 0;
             }

@@ -166,7 +166,7 @@
         </h3>
         <div class="pd-cv-list">
             <?php foreach ($cvs as $cv): ?>
-            <a href="<?= base_url('uploads/cv/' . $cv['archivo_path']) ?>" target="_blank" class="pd-cv-item">
+            <a href="<?= base_url('empresa/cv/' . (int)$cv['id']) ?>" target="_blank" class="pd-cv-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 <div class="pd-cv-info">
                     <span class="pd-cv-name"><?= esc($cv['archivo_nombre']) ?></span>

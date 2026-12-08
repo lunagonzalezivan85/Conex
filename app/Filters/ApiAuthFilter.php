@@ -21,6 +21,12 @@ class ApiAuthFilter implements FilterInterface
         $header = $request->getHeaderLine('Authorization');
 
         if (!preg_match('/Bearer\s+(\S+)/i', $header, $m)) {
+            // Fallback ?token= para descargas que no pueden enviar headers
+            // (abrir un CV en el navegador del telefono, por ejemplo).
+            $m = [1 => (string) $request->getGet('token')];
+        }
+
+        if (empty($m[1])) {
             return service('response')->setStatusCode(401)->setJSON([
                 'error' => 'Token de autenticacion requerido',
             ]);

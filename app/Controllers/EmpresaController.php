@@ -597,6 +597,52 @@ class EmpresaController extends BaseController
         ]);
     }
 
+    /**
+     * GET /empresa/cv/{id} — sirve el CV de un candidato.
+     * Solo si el candidato esta postulado a una vacante de esta empresa.
+     */
+    public function descargarCv($cvId)
+    {
+        if (!session()->get('isLoggedIn')) {
+            return redirect()->to('login');
+        }
+
+        $userModel = new UserModel();
+        $roleSlug = $userModel->getRoleSlug(session()->get('role_id'));
+
+        if ($roleSlug !== 'empresa') {
+            return redirect()->to('')->with('error', 'No tienes acceso a esta seccion.');
+        }
+
+        $empresa = (new EmpresaModel())->where('user_id', session()->get('user_id'))->first();
+        $db = \Config\Database::connect();
+        $cv = $db->table('cand_cv')->where('id', (int)$cvId)->get()->getRowArray();
+
+        if (!$cv || !$empresa) {
+            return redirect()->back()->with('error', 'CV no encontrado.');
+        }
+
+        $permitido = $db->table('post_postulacion')
+            ->join('vac_vacante', 'vac_vacante.id = post_postulacion.vacante_id')
+            ->where('post_postulacion.candidato_id', $cv['candidato_id'])
+            ->where('vac_vacante.empresa_id', $empresa['id'])
+            ->countAllResults() > 0;
+
+        if (!$permitido) {
+            return redirect()->back()->with('error', 'No tienes acceso a este CV.');
+        }
+
+        $path = WRITEPATH . $cv['archivo_path'];
+        if (!is_file($path)) {
+            return redirect()->back()->with('error', 'El archivo ya no existe.');
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', mime_content_type($path) ?: 'application/octet-stream')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($cv['archivo_nombre']) . '"')
+            ->setBody(file_get_contents($path));
+    }
+
     public function verPostulante($postulacionId)
     {
         if (!session()->get('isLoggedIn')) {
