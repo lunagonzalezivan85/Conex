@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="<?= base_url('css/core/sweetalert2.min.css') ?>?v=<?= filemtime(FCPATH . 'css/core/sweetalert2.min.css') ?>">
     <?php if (isset($css)): ?>
         <?php foreach ($css as $file): ?>
-    <link rel="stylesheet" href="<?= base_url('css/core/' . $file) ?>?v=<?= filemtime(FCPATH . 'css/core/' . $file) ?>">
+    <link rel="stylesheet" href="<?= base_url('css/core/' . $file) ?>?v=<?= is_file(FCPATH . 'css/core/' . $file) ? filemtime(FCPATH . 'css/core/' . $file) : '1' ?>">
         <?php endforeach; ?>
     <?php endif; ?>
 </head>
