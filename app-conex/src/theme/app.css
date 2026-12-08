@@ -176,7 +176,7 @@
   border-radius: 0;
   text-align: left;
   font: inherit;
-  background: linear-gradient(135deg, #1B2A4A 0%, #14213d 55%, #0d1526 100%);
+  background: #1B2A4A;
 }
 button.hero-slide { cursor: pointer; }
 .slide-title {
@@ -837,7 +837,7 @@ button.hero-slide { cursor: pointer; }
 .cx-worker-fallback {
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #1B2A4A, #2a4374);
+  background: #1B2A4A;
   color: #ffffff;
   font-size: 32px;
   font-weight: 800;
@@ -1293,7 +1293,7 @@ button.hero-slide { cursor: pointer; }
 .perfil-progress-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--cx-navy, #1B2A4A), var(--cx-turq, #0FC6C2));
+  background: var(--cx-turq, #0FC6C2);
   transition: width 0.3s ease;
 }
 
@@ -1686,7 +1686,7 @@ button.hero-slide { cursor: pointer; }
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1B2A4A, #2563EB);
+  background: #1B2A4A;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -1698,7 +1698,7 @@ button.hero-slide { cursor: pointer; }
 }
 
 .msg-avatar.client {
-  background: linear-gradient(135deg, #0FC6C2, #0284C7);
+  background: #0A8F8C;
   box-shadow: 0 3px 8px rgba(15, 198, 194, 0.25);
 }
 
@@ -1800,7 +1800,7 @@ button.hero-slide { cursor: pointer; }
 }
 
 .msg-bubble.outgoing {
-  background: linear-gradient(135deg, #1B2A4A, #1e3a8a);
+  background: #1B2A4A;
   color: #ffffff;
   border-radius: 18px 18px 4px 18px;
   box-shadow: 0 2px 8px rgba(27, 42, 74, 0.25);
@@ -2166,7 +2166,7 @@ button.hero-slide { cursor: pointer; }
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1B2A4A, #2563EB);
+  background: #1B2A4A;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -2371,7 +2371,7 @@ button.hero-slide { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: linear-gradient(135deg, #2563EB, #1d4ed8);
+  background: #2563EB;
   color: #ffffff;
   border: none;
   border-radius: 12px;
@@ -3787,7 +3787,7 @@ ion-tabs:has(.cx-messenger-screen) ion-tab-bar,
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1B2A4A 0%, #0F766E 100%);
+  background: #1B2A4A;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -3945,7 +3945,7 @@ ion-tabs:has(.cx-messenger-screen) ion-tab-bar,
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1B2A4A 0%, #0F766E 100%);
+  background: #1B2A4A;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -4194,6 +4194,33 @@ ion-tabs:has(.cx-messenger-screen) ion-tab-bar,
   padding: 0;
 }
 
+/* Botón circular de chat rápido en la lista de talentos */
+.cx-cand-chat-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--cx-turq, #0FC6C2);
+  background: rgba(15, 198, 194, 0.12);
+  color: var(--cx-turq-text, #0A8F8C);
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.badge-entrevista {
+  background: #F3E8FF;
+  color: #7E22CE;
+}
+
+.badge-oferta {
+  background: #FFF7ED;
+  color: #C2410C;
+}
+
 /* ============ Postulantes / Sheet detalle: tema oscuro ============ */
 @media (prefers-color-scheme: dark) {
   .cx-postulantes-content { --background: #0d1526; }
@@ -4215,6 +4242,8 @@ ion-tabs:has(.cx-messenger-screen) ion-tab-bar,
   .badge-en_revision { background: rgba(59, 130, 246, 0.18); color: #93C5FD; }
   .badge-contratado { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; }
   .badge-rechazada { background: rgba(148, 163, 184, 0.15); color: #94A3B8; }
+  .badge-entrevista { background: rgba(168, 85, 247, 0.18); color: #D8B4FE; }
+  .badge-oferta { background: rgba(249, 115, 22, 0.18); color: #FDBA74; }
 
   .tinder-actions-container { box-shadow: none; }
   .tinder-actions-label { color: var(--cx-muted); }
@@ -4328,13 +4357,13 @@ ion-alert.cx-alert .alert-button.alert-button-role-cancel {
 }
 /* Último botón no-cancel = CTA principal naranja */
 ion-alert.cx-alert .alert-button:last-child:not(.alert-button-role-cancel) {
-  background: linear-gradient(135deg, #F97316, #FB923C);
+  background: #F97316;
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(249, 115, 22, 0.35);
 }
 /* Único botón (OK) también naranja */
 ion-alert.cx-alert .alert-button:only-child {
-  background: linear-gradient(135deg, #F97316, #FB923C);
+  background: #F97316;
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(249, 115, 22, 0.35);
 }

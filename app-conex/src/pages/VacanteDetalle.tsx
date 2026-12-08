@@ -508,7 +508,7 @@ const VacanteDetalle: React.FC = () => {
               disabled={chateando}
               style={{
                 width: '100%',
-                background: 'linear-gradient(135deg, #1B2A4A 0%, #2563EB 100%)',
+                background: '#1B2A4A',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: 14,

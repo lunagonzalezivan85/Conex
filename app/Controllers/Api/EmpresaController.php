@@ -800,6 +800,10 @@ class EmpresaController extends BaseApiController
             if (!$contactoAceptado) {
                 $p['telefono'] = null;
             }
+
+            $p['requisitos_faltantes'] = function_exists('cxRequisitosFaltantes')
+                ? cxRequisitosFaltantes((int)$p['vacante_id'], (int)$p['candidato_id'])
+                : [];
         }
         unset($p);
 

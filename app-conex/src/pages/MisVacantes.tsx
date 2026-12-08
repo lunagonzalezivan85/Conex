@@ -404,7 +404,7 @@ const MisVacantes: React.FC = () => {
         {/* Banner de cuota Free Trial */}
         <div
           style={{
-            background: 'linear-gradient(135deg, #1B2A4A, #283e6b)',
+            background: '#1B2A4A',
             color: '#fff',
             padding: '14px 16px',
             borderRadius: 16,
@@ -509,7 +509,7 @@ const MisVacantes: React.FC = () => {
                         width: 44,
                         height: 44,
                         borderRadius: '50%',
-                        border: '1px solid var(--cx-turq)',
+                        border: '1.5px solid currentColor',
                         background: 'rgba(15,198,194,.12)',
                         color: 'var(--cx-turq-text)',
                         display: 'inline-flex',
@@ -531,7 +531,7 @@ const MisVacantes: React.FC = () => {
                         width: 44,
                         height: 44,
                         borderRadius: '50%',
-                        border: '1px solid var(--cx-navy)',
+                        border: '1.5px solid currentColor',
                         background: 'rgba(27,42,74,.08)',
                         color: 'var(--cx-navy)',
                         display: 'inline-flex',
@@ -552,7 +552,7 @@ const MisVacantes: React.FC = () => {
                         width: 44,
                         height: 44,
                         borderRadius: '50%',
-                        border: '1px solid var(--cx-navy)',
+                        border: '1.5px solid currentColor',
                         background: 'rgba(27,42,74,.08)',
                         color: 'var(--cx-navy)',
                         display: 'inline-flex',

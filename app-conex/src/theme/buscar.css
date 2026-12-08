@@ -325,7 +325,7 @@
   box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
 }
 .cx-map-card-btn.btn-cta {
-  background: linear-gradient(135deg, #10b981, #059669);
+  background: #10b981;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
 }
 

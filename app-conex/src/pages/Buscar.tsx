@@ -13,6 +13,7 @@ import {
   chevronForward, businessOutline, cashOutline, closeOutline,
   mapOutline, listOutline, appsOutline, searchOutline, constructOutline,
   chatbubbleOutline, chatbubbleEllipsesOutline, callOutline, logoWhatsapp,
+  warningOutline, lockClosedOutline, timeOutline,
 } from 'ionicons/icons';
 import { Geolocation } from '@capacitor/geolocation';
 import { CAT_STYLES, catIcon } from '../utils/categoriaIcons';
@@ -46,6 +47,21 @@ const ORDENES: Record<string, string> = {
   antigua: 'Mas antiguas',
   salario: 'Mayor salario',
   distancia: 'Mas cercanas',
+};
+
+const estadoPostLabel = (e?: string) =>
+  e === 'en_revision' ? 'En revisión'
+  : e === 'entrevista' ? 'Entrevista'
+  : e === 'oferta' ? 'Oferta'
+  : e === 'contratado' ? 'Contratado'
+  : e === 'rechazada' ? 'Descartado'
+  : 'Nueva';
+
+const postInitials = (name?: string) => {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CX';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
 const Buscar: React.FC = () => {
@@ -573,7 +589,7 @@ const Buscar: React.FC = () => {
               { id: 'enviada', label: 'Nuevos' },
               { id: 'en_revision', label: 'En revisión' },
               { id: 'entrevista', label: 'Entrevista' },
-              { id: 'aceptada', label: 'Contratados' },
+              { id: 'contratado', label: 'Contratados' },
             ].map(est => (
               <button
                 key={est.id}
@@ -717,119 +733,113 @@ const Buscar: React.FC = () => {
             </div>
           ) : (
             <div className="buscar-list">
-              {postulantes.map(p => (
-                <IonCard key={p.id} className="job-card" style={{ marginBottom: 12 }}>
-                  <IonCardContent>
-                    <div className="job-row" style={{ alignItems: 'flex-start' }}>
-                      <IonAvatar className="job-logo" style={{ width: 48, height: 48 }}>
-                        {p.avatar_url
-                          ? <img src={p.avatar_url} alt={p.nombre_completo} />
-                          : <div className="job-logo-fallback">{(p.nombre_completo || 'C')[0]}</div>}
-                      </IonAvatar>
-                      <div className="job-info" style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--ion-text-color)' }}>
-                            {toUpperName(p.nombre_completo)}
-                          </span>
-                          {p.nueva && (
-                            <span style={{ background: '#EF4444', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 8 }}>
-                              Nueva
-                            </span>
-                          )}
-                          <span style={{
-                            fontSize: 11,
-                            padding: '2px 8px',
-                            borderRadius: 10,
-                            fontWeight: 600,
-                            background: p.estado === 'aceptada' ? '#DCFCE7' : p.estado === 'rechazada' ? '#FEE2E2' : '#E0F2FE',
-                            color: p.estado === 'aceptada' ? '#166534' : p.estado === 'rechazada' ? '#991B1B' : '#0369A1',
-                          }}>
-                            {p.estado === 'enviada' ? 'Pendiente' : p.estado}
-                          </span>
-                        </div>
-
-                        <div style={{ fontSize: 13, color: 'var(--cx-turq-text)', fontWeight: 600, marginTop: 2 }}>
-                          {toSentenceCase(p.profesion) || 'Candidato'}
-                        </div>
-
-                        <div style={{ fontSize: 12, color: 'var(--cx-muted)', marginTop: 4 }}>
-                          <IonIcon icon={businessOutline} style={{ verticalAlign: -2, marginRight: 4 }} /><strong>Vacante:</strong> {p.vacante_titulo}
-                        </div>
-
-                        <div className="job-meta" style={{ marginTop: 4 }}>
-                          <IonIcon icon={locationOutline} />
-                          <span>{p.ciudad || 'Nicaragua'}</span>
-                          {p.created_at && (
-                            <span style={{ fontSize: 11, color: 'var(--cx-muted)', marginLeft: 6 }}>
-                              · {p.created_at.slice(0, 10)}
-                            </span>
-                          )}
-                        </div>
-
-                        {p.mensaje && (
-                          <div style={{
-                            background: 'var(--cx-surface)',
-                            borderLeft: '3px solid #0FC6C2',
-                            padding: '6px 8px',
-                            borderRadius: 4,
-                            fontSize: 12,
-                            color: 'var(--ion-text-color)',
-                            marginTop: 6,
-                            fontStyle: 'italic',
-                          }}>
-                            "{p.mensaje}"
+              <div className="cx-cand-list">
+                {postulantes.map(p => {
+                  if (p.locked) {
+                    return (
+                      <div key={p.id} className="cx-cand-item" style={{ opacity: 0.75 }}>
+                        <div className="cx-cand-item-avatar-wrap">
+                          <div className="cx-cand-item-avatar-fallback" style={{ background: 'var(--cx-border)' }}>
+                            <IonIcon icon={lockClosedOutline} style={{ fontSize: 20, color: 'var(--cx-muted)' }} />
                           </div>
-                        )}
-
-                        <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            onClick={() => contactarPostulante(p)}
-                            disabled={chatLoadingId === p.id}
-                            style={{
-                              background: '#1B2A4A',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: 8,
-                              padding: '7px 12px',
-                              fontSize: 12,
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {chatLoadingId === p.id ? (
-                              <IonSpinner name="crescent" style={{ width: 14, height: 14 }} />
-                            ) : (
-                              <IonIcon icon={chatbubbleEllipsesOutline} />
-                            )}
-                            {p.contacto_id ? 'Abrir Chat' : 'Enviar Mensaje'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPostulanteModal(p)}
-                            style={{
-                              background: 'var(--cx-surface)',
-                              color: 'var(--ion-text-color)',
-                              border: '1px solid var(--cx-border)',
-                              borderRadius: 8,
-                              padding: '7px 12px',
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Ver Perfil
-                          </button>
+                        </div>
+                        <div className="cx-cand-item-info">
+                          <div className="cx-cand-item-top">
+                            <strong className="cx-cand-item-name" style={{ filter: 'blur(4px)' }}>Candidato</strong>
+                            <span className="cx-cand-badge" style={{ background: 'rgba(249,115,22,.15)', color: '#F97316' }}>Plan Plus</span>
+                          </div>
+                          <div className="cx-cand-item-sub">
+                            {toSentenceCase(p.profesion) || 'Postulante'} · {p.ciudad || 'Nicaragua'}
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--cx-muted)', marginTop: 3 }}>
+                            Contrata un plan para ver su perfil completo y contactarlo
+                          </div>
+                        </div>
+                        <div className="cx-cand-item-arrow">
+                          <IonIcon icon={lockClosedOutline} style={{ color: '#F97316' }} />
                         </div>
                       </div>
+                    );
+                  }
+
+                  const fullName = toUpperName(p.nombre_completo) || 'Candidato';
+
+                  return (
+                    <div
+                      key={p.id}
+                      className="cx-cand-item"
+                      onClick={() => setPostulanteModal(p)}
+                    >
+                      <div className="cx-cand-item-avatar-wrap">
+                        {p.avatar_url ? (
+                          <img src={p.avatar_url} alt={fullName} className="cx-cand-item-avatar-img" />
+                        ) : (
+                          <div className="cx-cand-item-avatar-fallback">
+                            {postInitials(p.nombre_completo)}
+                          </div>
+                        )}
+                        {p.nueva && <span className="cx-cand-new-dot" />}
+                      </div>
+
+                      <div className="cx-cand-item-info">
+                        <div className="cx-cand-item-top">
+                          <strong className="cx-cand-item-name">{fullName}</strong>
+                          <span className={`cx-cand-badge badge-${p.estado || 'enviada'}`}>
+                            {estadoPostLabel(p.estado)}
+                          </span>
+                          {p.requisitos_faltantes && p.requisitos_faltantes.length > 0 && (
+                            <button
+                              type="button"
+                              className="cx-cand-warn-btn"
+                              aria-label="Ver advertencias del candidato"
+                              title="No cumple algunos requisitos"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                presentAlert({
+                                  header: 'No cumple requisitos',
+                                  subHeader: fullName,
+                                  message: p.requisitos_faltantes.map((r: string) => `• ${r}`).join('\n'),
+                                  buttons: ['Entendido'],
+                                });
+                              }}
+                            >
+                              <IonIcon icon={warningOutline} />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="cx-cand-item-sub">
+                          {toSentenceCase(p.profesion) || 'Candidato'} · {p.ciudad || 'Nicaragua'}
+                        </div>
+
+                        <div className="cx-cand-item-meta">
+                          <span><IonIcon icon={businessOutline} style={{ verticalAlign: -2, marginRight: 3 }} />{p.vacante_titulo}</span>
+                        </div>
+                        <div className="cx-cand-item-meta">
+                          <span><IonIcon icon={timeOutline} style={{ verticalAlign: -2, marginRight: 3 }} />{p.created_at ? p.created_at.slice(0, 10) : 'Reciente'}</span>
+                        </div>
+                      </div>
+
+                      <div className="cx-cand-item-arrow" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <button
+                          type="button"
+                          className="cx-cand-chat-btn"
+                          aria-label={p.contacto_id ? 'Abrir chat con el candidato' : 'Enviar mensaje al candidato'}
+                          disabled={chatLoadingId === p.id}
+                          onClick={(e) => { e.stopPropagation(); contactarPostulante(p); }}
+                        >
+                          {chatLoadingId === p.id ? (
+                            <IonSpinner name="crescent" style={{ width: 16, height: 16 }} />
+                          ) : (
+                            <IonIcon icon={chatbubbleEllipsesOutline} />
+                          )}
+                        </button>
+                        <IonIcon icon={chevronForward} />
+                      </div>
                     </div>
-                  </IonCardContent>
-                </IonCard>
-              ))}
+                  );
+                })}
+              </div>
             </div>
           )
         )}

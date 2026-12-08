@@ -249,7 +249,7 @@ const Dashboard: React.FC = () => {
           {isEmpresa ? (
             <div
               style={{
-                background: 'linear-gradient(135deg, #1B2A4A, #283e6b)',
+                background: '#1B2A4A',
                 color: '#fff',
                 borderRadius: 18,
                 padding: '16px 18px',
@@ -286,7 +286,7 @@ const Dashboard: React.FC = () => {
                 onClick={() => router.push('/app/mis-vacantes?crear=1')}
                 style={{
                   width: '100%',
-                  background: 'linear-gradient(135deg, #F97316, #FB923C)',
+                  background: '#F97316',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 12,

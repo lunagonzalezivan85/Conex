@@ -19,7 +19,7 @@
   width: 420px;
   height: 420px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 198, 194, 0.14) 0%, transparent 70%);
+  background: rgba(15, 198, 194, 0.10);
   animation: splashGlow 2.4s ease-in-out infinite;
 }
 
@@ -33,7 +33,7 @@
   width: 96px;
   height: 96px;
   border-radius: 28px;
-  background: linear-gradient(135deg, #1B2A4A 0%, #2a3d63 100%);
+  background: #1B2A4A;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -105,7 +105,7 @@
   height: 100%;
   width: 0%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #F97316, #0FC6C2);
+  background: #F97316;
   animation: splashProgress 1.8s ease-in-out 0.3s forwards;
 }
 @keyframes splashProgress {

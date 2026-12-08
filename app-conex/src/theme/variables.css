@@ -40,8 +40,8 @@
   --cx-navy: #1B2A4A;
   --cx-orange: #F97316;
   --cx-turq: #0FC6C2;
-  --cx-grad: linear-gradient(135deg, #1B2A4A, #0FC6C2);
-  --cx-grad-cta: linear-gradient(135deg, #F97316, #FB923C);
+  --cx-grad: #1B2A4A;
+  --cx-grad-cta: #F97316;
   --cx-surface: rgba(27, 42, 74, 0.04);
   --cx-border: rgba(27, 42, 74, 0.12);
   --cx-muted: #8a92a6;
@@ -75,7 +75,7 @@
     --cx-muted: #e2e8f0;
     --cx-navy: #8FA3CC;
     --cx-turq-text: #0FC6C2;
-    --cx-grad: linear-gradient(135deg, #2a3d63, #0FC6C2);
+    --cx-grad: #2a3d63;
   }
 }
 
