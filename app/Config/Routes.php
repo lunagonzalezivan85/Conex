@@ -38,6 +38,10 @@ $routes->get('/logout', 'AuthController::logout');
 $routes->get('/auth/google', 'AuthController::googleRedirect');
 $routes->get('/auth/google/callback', 'AuthController::googleCallback');
 $routes->get('/verificar/(:segment)', 'AuthController::verificar/$1');
+$routes->get('/recuperar', 'AuthController::recuperarForm');
+$routes->post('/recuperar', 'AuthController::enviarRecuperacion');
+$routes->get('/restaurar/(:segment)', 'AuthController::restaurarForm/$1');
+$routes->post('/restaurar/(:segment)', 'AuthController::procesarRestaurar/$1');
 
 // Panel candidato
 $routes->get('/candidato', 'CandidatoController::index');
@@ -112,11 +116,14 @@ $routes->post('api/login', 'Api\AuthController::login', ['filter' => 'apiRate:5,
 $routes->post('api/register', 'Api\AuthController::register', ['filter' => 'apiRate:5,60']);
 $routes->post('api/auth/google', 'Api\AuthController::googleLogin', ['filter' => 'apiRate:10,60']);
 $routes->post('api/auth/recuperar', 'Api\AuthController::recuperar', ['filter' => 'apiRate:5,60']);
+$routes->post('api/auth/restaurar-password', 'Api\AuthController::restaurarPassword', ['filter' => 'apiRate:8,60']);
 
 // Rutas autenticadas con Bearer token (120 req/min por IP+endpoint)
 $routes->group('api', ['filter' => ['apiAuth', 'apiRate:120,60']], function ($routes) {
     $routes->post('logout', 'Api\AuthController::logout');
     $routes->get('me', 'Api\AuthController::me');
+    $routes->post('auth/reenviar-verificacion', 'Api\AuthController::reenviarVerificacion');
+    $routes->post('auth/verificar-email', 'Api\AuthController::verificarEmail');
     $routes->post('usuario/eliminar-cuenta', 'Api\AuthController::eliminarCuenta');
 
     // CV descarga (candidato dueno o empresa con postulacion)

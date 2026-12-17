@@ -21,6 +21,7 @@ import '../theme/app.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
 import { toSentenceCase, toUpperName } from '../utils/text';
 import CxAutocomplete from '../components/CxAutocomplete';
+import { CxAvatar } from '../components/CxAvatar';
 
 const cleanPhone = (tel?: string | null) => {
   if (!tel) return '';
@@ -949,8 +950,7 @@ const MisVacantes: React.FC = () => {
                       );
                     }
                     const fullName = toUpperName(`${p.nombre || ''} ${p.apellido || ''}`.trim()) || 'Candidato';
-                    const initials = getInitials(fullName);
-                    const avatarUrl = p.avatar ? (p.avatar.startsWith('http') ? p.avatar : `/uploads/${p.avatar}`) : null;
+                    const avatarSrc = p.avatar_url || p.avatar || null;
 
                     return (
                       <div
@@ -958,15 +958,16 @@ const MisVacantes: React.FC = () => {
                         className="cx-cand-item"
                         onClick={() => setPostulanteSel(p)}
                       >
-                        {/* Avatar */}
+                        {/* Avatar aislado por candidato */}
                         <div className="cx-cand-item-avatar-wrap">
-                          {avatarUrl ? (
-                            <img src={avatarUrl} alt={fullName} className="cx-cand-item-avatar-img" />
-                          ) : (
-                            <div className="cx-cand-item-avatar-fallback">
-                              {initials}
-                            </div>
-                          )}
+                          <CxAvatar
+                            key={`list-cand-${p.id}-${avatarSrc || 'none'}`}
+                            src={avatarSrc}
+                            name={fullName}
+                            size={48}
+                            imgClassName="cx-cand-item-avatar-img"
+                            fallbackClassName="cx-cand-item-avatar-fallback"
+                          />
                           {(p.estado === 'enviada' || !p.estado) && <span className="cx-cand-new-dot" />}
                         </div>
 
@@ -1055,16 +1056,12 @@ const MisVacantes: React.FC = () => {
                 {/* Header del Perfil */}
                 <div className="cx-cand-sheet-header">
                   <div className="cx-cand-sheet-avatar">
-                    {postulanteSel.avatar ? (
-                      <img
-                        src={postulanteSel.avatar.startsWith('http') ? postulanteSel.avatar : `/uploads/${postulanteSel.avatar}`}
-                        alt={postulanteSel.nombre}
-                      />
-                    ) : (
-                      <div className="cx-cand-sheet-avatar-fallback">
-                        {getInitials(`${postulanteSel.nombre || ''} ${postulanteSel.apellido || ''}`)}
-                      </div>
-                    )}
+                    <CxAvatar
+                      key={`sheet-cand-${postulanteSel.id}-${postulanteSel.avatar_url || postulanteSel.avatar || 'none'}`}
+                      src={postulanteSel.avatar_url || postulanteSel.avatar}
+                      name={`${postulanteSel.nombre || ''} ${postulanteSel.apellido || ''}`}
+                      fallbackClassName="cx-cand-sheet-avatar-fallback"
+                    />
                   </div>
                   <h3 className="cx-cand-sheet-name">
                     {postulanteSel.nombre} {postulanteSel.apellido}

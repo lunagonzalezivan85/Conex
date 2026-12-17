@@ -9,6 +9,7 @@ export interface ApiUser {
   apellido: string;
   usuario: string;
   email: string;
+  email_verificado?: boolean;
   telefono?: string | null;
   avatar?: string | null;
   avatar_url?: string | null;
@@ -150,7 +151,26 @@ export const authApi = {
   logout: () => api('/logout', { method: 'POST' }),
   me: () => api<{ user: ApiUser }>('/me'),
   recuperar: (identificador: string) =>
-    api<{ message: string }>('/auth/recuperar', { method: 'POST', auth: false, body: { identificador } }),
+    api<{ message: string; email_enviado?: boolean }>('/auth/recuperar', {
+      method: 'POST',
+      auth: false,
+      body: { identificador },
+    }),
+  restaurarPassword: (payload: { identificador?: string; codigo?: string; token?: string; password: string }) =>
+    api<{ ok: boolean; message: string }>('/auth/restaurar-password', {
+      method: 'POST',
+      auth: false,
+      body: payload,
+    }),
+  reenviarVerificacion: () =>
+    api<{ ok: boolean; email_verificado?: boolean; message: string }>('/auth/reenviar-verificacion', {
+      method: 'POST',
+    }),
+  verificarEmail: (codigo: string) =>
+    api<{ ok: boolean; email_verificado: boolean; message: string }>('/auth/verificar-email', {
+      method: 'POST',
+      body: { codigo },
+    }),
 };
 
 export const vacantesApi = {

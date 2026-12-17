@@ -8,6 +8,8 @@ use App\Models\ApiTokenModel;
 use App\Models\CandidatoModel;
 use App\Models\EmpresaModel;
 use App\Models\UserModel;
+use App\Services\EmailTokenService;
+use App\Services\MailService;
 
 class AuthController extends BaseApiController
 {
@@ -365,6 +367,9 @@ class AuthController extends BaseApiController
             $user = $userModel->find($userId);
             unset($user['password']);
 
+            // Enviar correo de verificación de cuenta (no bloqueante)
+            $this->enviarVerificacionSilenciosa($user);
+
             return $this->ok([
                 'message'    => 'Cuenta de empresa creada con 1 mes de prueba gratis activado.',
                 'token'      => $tokenData['token'],
@@ -507,6 +512,9 @@ class AuthController extends BaseApiController
         $user = $userModel->find($userId);
         unset($user['password']);
 
+        // Enviar correo de verificación si tiene email real
+        $this->enviarVerificacionSilenciosa($user);
+
         return $this->ok([
             'token'      => $tokenData['token'],
             'token_type' => 'Bearer',
@@ -532,14 +540,37 @@ class AuthController extends BaseApiController
      * En estricto cumplimiento de la Cláusula 6 de la Política de Privacidad de CONEX.
      */
     /**
+     * Envio silencioso de correo de verificación al registrarse.
+     */
+    private function enviarVerificacionSilenciosa(?array $user): void
+    {
+        if (!$user || empty($user['id']) || empty($user['email'])) {
+            return;
+        }
+        $email = trim((string)$user['email']);
+        if ($email === '' || str_ends_with($email, '@conex.local') || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        try {
+            $mail = new MailService();
+            if ($mail->configurado()) {
+                $tok = (new EmailTokenService())->emitir((int)$user['id'], 'verificar', 30);
+                $mail->enviarVerificacion($user, $tok['codigo'], $tok['token']);
+            }
+        } catch (\Throwable $e) {
+            // Nunca bloquear el registro
+        }
+    }
+
+    /**
      * POST /api/auth/recuperar — solicitud publica de restablecer contrasena.
-     * Crea una notificacion para los asesores/admin para que gestionen el
-     * reset manual via panel (y contacten al usuario por telefono/WhatsApp).
-     * Responde siempre igual para no revelar si la cuenta existe.
+     * Envía un código de 6 dígitos + enlace directo por correo electrónico vía SMTP.
+     * Si la cuenta no tiene correo válido, notifica a los asesores como respaldo.
      */
     public function recuperar()
     {
-        $identificador = trim((string)($this->request->getPost('identificador') ?? $this->request->getJSON(true)['identificador'] ?? ''));
+        $body = $this->body();
+        $identificador = trim((string)($body['identificador'] ?? ''));
         if ($identificador === '') {
             return $this->fail('Ingresa tu usuario, correo o teléfono', 422);
         }
@@ -557,27 +588,189 @@ class AuthController extends BaseApiController
         }
         $user = $builder->groupEnd()->where('deleted_at', null)->get()->getRowArray();
 
-        if ($user && function_exists('cxNotificar')) {
-            $staff = $db->table('auth_user')
-                ->select('id')
-                ->whereIn('role_id', [1, 2])
-                ->where('estado', 'activo')
-                ->where('deleted_at', null)
-                ->get()->getResultArray();
-            $nombre = trim(($user['nombre'] ?? '') . ' ' . ($user['apellido'] ?? ''));
-            foreach ($staff as $s) {
-                cxNotificar(
-                    (int)$s['id'],
-                    'sistema',
-                    'Solicitud de recuperación de contraseña',
-                    "{$nombre} (@{$user['usuario']}) pidió restablecer su contraseña. Contactar al {$user['telefono']} y usar Admin > Usuarios > Reset password.",
-                    '/admin/usuarios'
-                );
+        $correoEnviado = false;
+        if ($user) {
+            $email = trim((string)($user['email'] ?? ''));
+            $tieneEmailReal = $email !== '' && !str_ends_with($email, '@conex.local') && filter_var($email, FILTER_VALIDATE_EMAIL);
+
+            if ($tieneEmailReal) {
+                try {
+                    $tokenSvc = new EmailTokenService();
+                    $mail = new MailService();
+                    if ($mail->configurado()) {
+                        if ($tokenSvc->envioReciente((int)$user['id'], 'recuperar', 45)) {
+                            return $this->ok([
+                                'message'       => 'Ya enviamos un código recientemente a tu correo. Revisa tu bandeja de entrada o spam.',
+                                'email_enviado' => true,
+                            ]);
+                        }
+                        $tok = $tokenSvc->emitir((int)$user['id'], 'recuperar', 30);
+                        $res = $mail->enviarRecuperacion($user, $tok['codigo'], $tok['token']);
+                        $correoEnviado = !empty($res['ok']);
+                    }
+                } catch (\Throwable $e) {
+                    $correoEnviado = false;
+                }
+            }
+
+            // Respaldo: si no tiene correo real o falló SMTP, notificar al staff
+            if (!$correoEnviado && function_exists('cxNotificar')) {
+                $staff = $db->table('auth_user')
+                    ->select('id')
+                    ->whereIn('role_id', [1, 2])
+                    ->where('estado', 'activo')
+                    ->where('deleted_at', null)
+                    ->get()->getResultArray();
+                $nombre = trim(($user['nombre'] ?? '') . ' ' . ($user['apellido'] ?? ''));
+                foreach ($staff as $s) {
+                    cxNotificar(
+                        (int)$s['id'],
+                        'sistema',
+                        'Solicitud de recuperación de contraseña',
+                        "{$nombre} (@{$user['usuario']}) pidió restablecer su contraseña. Contactar al {$user['telefono']} y usar Admin > Usuarios > Reset password.",
+                        '/admin/usuarios'
+                    );
+                }
             }
         }
 
         return $this->ok([
-            'message' => 'Si la cuenta existe, un asesor te contactará para restablecer tu acceso.',
+            'message'       => 'Si la cuenta está registrada con un correo válido, enviamos un código de 6 dígitos para restaurar tu contraseña. Revisa tu bandeja de entrada o spam.',
+            'email_enviado' => true,
+        ]);
+    }
+
+    /**
+     * POST /api/auth/restaurar-password — restablece la contraseña usando código de 6 dígitos o token.
+     * Body: { identificador, codigo, password } o { token, password }
+     */
+    public function restaurarPassword()
+    {
+        $body = $this->body();
+        $identificador = trim((string)($body['identificador'] ?? ''));
+        $codigo        = trim((string)($body['codigo'] ?? ''));
+        $token         = trim((string)($body['token'] ?? ''));
+        $password      = (string)($body['password'] ?? '');
+
+        if (strlen($password) < 6) {
+            return $this->fail('La nueva contraseña debe tener al menos 6 caracteres.', 422);
+        }
+
+        $tokenSvc = new EmailTokenService();
+        $db = \Config\Database::connect();
+        $row = null;
+
+        if ($token !== '') {
+            $row = $tokenSvc->buscarPorToken($token, 'recuperar');
+        } elseif ($identificador !== '' && $codigo !== '') {
+            $soloDigitos = preg_replace('/\D/', '', $identificador);
+            $ultimos8 = strlen($soloDigitos) >= 8 ? substr($soloDigitos, -8) : null;
+            $builder = $db->table('auth_user')
+                ->groupStart()
+                ->where('usuario', $identificador)
+                ->orWhere('email', $identificador);
+            if ($ultimos8) {
+                $builder->orLike("REPLACE(REPLACE(REPLACE(REPLACE(telefono,' ',''),'-',''),'+',''),'(','')", $ultimos8);
+            }
+            $user = $builder->groupEnd()->where('deleted_at', null)->get()->getRowArray();
+            if ($user) {
+                $row = $tokenSvc->buscarPorCodigo((int)$user['id'], $codigo, 'recuperar');
+            }
+        } else {
+            return $this->fail('Ingresa tu correo/usuario y el código de 6 dígitos enviado a tu correo.', 422);
+        }
+
+        if (!$row) {
+            return $this->fail('El código o enlace es inválido o ya expiró. Solicita uno nuevo.', 422);
+        }
+
+        $db->table('auth_user')->where('id', (int)$row['user_id'])->update([
+            'password'   => password_hash($password, PASSWORD_BCRYPT),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        if ($db->tableExists('api_token')) {
+            $db->table('api_token')->where('user_id', (int)$row['user_id'])->delete();
+        }
+        $tokenSvc->consumir((int)$row['id']);
+
+        return $this->ok([
+            'ok'      => true,
+            'message' => '¡Contraseña actualizada correctamente! Ya puedes iniciar sesión.',
+        ]);
+    }
+
+    /**
+     * POST /api/auth/reenviar-verificacion — envía nuevo código de verificación al correo del usuario autenticado.
+     */
+    public function reenviarVerificacion()
+    {
+        $user = $this->authUser();
+        if (empty($user['id'])) {
+            return $this->fail('Token de autenticacion requerido', 401);
+        }
+        if (!empty($user['email_verificado_at'])) {
+            return $this->ok(['ok' => true, 'email_verificado' => true, 'message' => 'Tu correo ya está verificado.']);
+        }
+        $email = trim((string)($user['email'] ?? ''));
+        if ($email === '' || str_ends_with($email, '@conex.local') || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->fail('Primero agrega un correo electrónico válido en tus Datos personales.', 422);
+        }
+
+        $tokenSvc = new EmailTokenService();
+        if ($tokenSvc->envioReciente((int)$user['id'], 'verificar', 45)) {
+            return $this->fail('Ya enviamos un código hace unos segundos. Revisa tu bandeja de entrada o espera un momento.', 429);
+        }
+
+        $mail = new MailService();
+        if (!$mail->configurado()) {
+            return $this->fail('El servicio de correo no está disponible en este momento.', 503);
+        }
+
+        $tok = $tokenSvc->emitir((int)$user['id'], 'verificar', 30);
+        $res = $mail->enviarVerificacion($user, $tok['codigo'], $tok['token']);
+        if (empty($res['ok'])) {
+            return $this->fail('No se pudo enviar el correo de verificación. Intenta de nuevo en unos minutos.', 500);
+        }
+
+        return $this->ok([
+            'ok'      => true,
+            'message' => 'Enviamos un código de 6 dígitos a ' . $email . '. Revisa tu bandeja de entrada o spam.',
+        ]);
+    }
+
+    /**
+     * POST /api/auth/verificar-email — valida código de 6 dígitos para verificar el correo del usuario autenticado.
+     */
+    public function verificarEmail()
+    {
+        $user = $this->authUser();
+        if (empty($user['id'])) {
+            return $this->fail('Token de autenticacion requerido', 401);
+        }
+
+        $body = $this->body();
+        $codigo = trim((string)($body['codigo'] ?? ''));
+        if ($codigo === '') {
+            return $this->fail('Ingresa el código de 6 dígitos enviado a tu correo.', 422);
+        }
+
+        $tokenSvc = new EmailTokenService();
+        $row = $tokenSvc->buscarPorCodigo((int)$user['id'], $codigo, 'verificar');
+        if (!$row) {
+            return $this->fail('Código inválido o expirado. Solicita un nuevo código.', 422);
+        }
+
+        $db = \Config\Database::connect();
+        $db->table('auth_user')->where('id', (int)$user['id'])->update([
+            'email_verificado_at' => date('Y-m-d H:i:s'),
+            'updated_at'          => date('Y-m-d H:i:s'),
+        ]);
+        $tokenSvc->consumir((int)$row['id']);
+
+        return $this->ok([
+            'ok'               => true,
+            'email_verificado' => true,
+            'message'          => '¡Tu correo electrónico fue verificado correctamente!',
         ]);
     }
 

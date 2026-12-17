@@ -530,6 +530,9 @@ class EmpresaController extends BaseApiController
         $postulaciones = $builder->findAll();
 
         foreach ($postulaciones as &$p) {
+            $p['avatar_url'] = !empty($p['avatar'])
+                ? (str_starts_with($p['avatar'], 'http') ? $p['avatar'] : base_url('uploads/' . $p['avatar']))
+                : null;
             $p['requisitos_faltantes'] = function_exists('cxRequisitosFaltantes')
                 ? cxRequisitosFaltantes((int)$vacanteId, (int)$p['candidato_id'])
                 : [];

@@ -15,7 +15,7 @@ import {
 } from 'ionicons/icons';
 import { Geolocation } from '@capacitor/geolocation';
 import { useAuth } from '../context/AuthContext';
-import { candidatoApi, empresaApi, vacantesApi, usuarioApi, CandidatoPerfilFull } from '../services/api';
+import { authApi, candidatoApi, empresaApi, vacantesApi, usuarioApi, CandidatoPerfilFull } from '../services/api';
 import '../theme/app.css';
 import { toNameCase, toSentenceCase, toUpperName } from '../utils/text';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
@@ -30,7 +30,8 @@ type EditModalType =
   | 'habilidades'
   | 'idiomas'
   | 'cvs'
-  | 'empresa';
+  | 'empresa'
+  | 'verificar_email';
 
 const DISPONIBILIDAD_LABELS: Record<string, string> = {
   inmediata: 'Inmediata',
@@ -127,6 +128,9 @@ const Perfil: React.FC = () => {
   const [skillCatFilter, setSkillCatFilter] = useState<number | ''>('');
   const [skillSearch, setSkillSearch] = useState('');
   const [selectedIdiomas, setSelectedIdiomas] = useState<{ idioma_id?: number; nombre: string; nivel: string }[]>([]);
+  const [verifCodigo, setVerifCodigo] = useState('');
+  const [verifSending, setVerifSending] = useState(false);
+  const [verifSentMsg, setVerifSentMsg] = useState('');
 
   const [empForm, setEmpForm] = useState({
     razon_social: '',
@@ -574,6 +578,48 @@ const Perfil: React.FC = () => {
     }
   };
 
+  /* ---------- Verificación de correo electrónico ---------- */
+  const enviarCodigoVerif = async () => {
+    setVerifSending(true);
+    setVerifSentMsg('');
+    try {
+      const res = await authApi.reenviarVerificacion();
+      if (res.email_verificado) {
+        presentToast({ message: res.message || 'Tu correo ya está verificado', duration: 2400, color: 'success' });
+        setActiveModal(null);
+        await Promise.all([refresh(), loadFullProfile()]);
+      } else {
+        setVerifSentMsg(res.message || 'Código enviado a tu correo.');
+        presentToast({ message: 'Código enviado a tu correo', duration: 2400, color: 'success' });
+      }
+    } catch (err: any) {
+      presentToast({ message: err?.error || 'No se pudo enviar el código', duration: 2800, color: 'danger' });
+    } finally {
+      setVerifSending(false);
+    }
+  };
+
+  const confirmarCodigoVerif = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifCodigo.trim().length < 6) {
+      presentToast({ message: 'Ingresa el código de 6 dígitos', duration: 2200, color: 'warning' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await authApi.verificarEmail(verifCodigo.trim());
+      presentToast({ message: res.message || '¡Correo verificado!', duration: 2600, color: 'success' });
+      setVerifCodigo('');
+      setVerifSentMsg('');
+      setActiveModal(null);
+      await Promise.all([refresh(), loadFullProfile()]);
+    } catch (err: any) {
+      presentToast({ message: err?.error || 'Código inválido o expirado', duration: 2800, color: 'danger' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   /* ---------- Guardar Perfil Empresa ---------- */
   const saveEmpresa = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -738,7 +784,37 @@ const Perfil: React.FC = () => {
               <div className="pf-sec-body">
                 <div className="pf-kv"><span>Cédula / Documento:</span> <strong>{uInfo.usuario || 'Sin registrar'}</strong></div>
                 <div className="pf-kv"><span>Teléfono:</span> <strong>{uInfo.telefono || 'Sin registrar'}</strong></div>
-                <div className="pf-kv"><span>Email:</span> <strong>{uInfo.email || 'Sin registrar'}</strong></div>
+                <div className="pf-kv">
+                  <span>Email:</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <strong>{uInfo.email || 'Sin registrar'}</strong>
+                    {uInfo.email && !uInfo.email.endsWith('@conex.local') && (
+                      uInfo.email_verificado ? (
+                        <span style={{
+                          fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 99,
+                          background: 'rgba(16,185,129,0.14)', color: '#059669',
+                        }}>
+                          ✓ Verificado
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVerifCodigo('');
+                            setVerifSentMsg('');
+                            setActiveModal('verificar_email');
+                          }}
+                          style={{
+                            border: 'none', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 99,
+                            background: 'rgba(249,115,22,0.14)', color: '#EA580C', cursor: 'pointer',
+                          }}
+                        >
+                          Verificar correo
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
                 <div className="pf-kv">
                   <span>Ubicación:</span>
                   <strong>{[cand.ciudad, cand.region, cand.pais].filter(Boolean).join(', ') || 'Agregar ciudad'}</strong>
@@ -1775,6 +1851,67 @@ const Perfil: React.FC = () => {
                 {saving ? 'Guardando...' : 'Guardar empresa'}
               </button>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Modal 10: Verificar Correo Electrónico */}
+        <IonModal
+          isOpen={activeModal === 'verificar_email'}
+          onDidDismiss={() => setActiveModal(null)}
+          initialBreakpoint={0.7}
+          breakpoints={[0, 0.7, 0.92]}
+          className="filtros-modal"
+        >
+          <IonContent>
+            <div className="fm-head cx-sticky-modal-head">
+              <button type="button" className="fm-close" onClick={() => setActiveModal(null)} aria-label="Cerrar">
+                <IonIcon icon={closeOutline} />
+              </button>
+              <span className="fm-title">Verificar correo</span>
+              <span style={{ width: 36 }} />
+            </div>
+            <div className="pf-form">
+              <p className="pf-hint" style={{ marginTop: 0 }}>
+                Te enviaremos un código de 6 dígitos a <strong>{uInfo.email}</strong> para verificar tu cuenta CONEX.
+              </p>
+
+              <button
+                type="button"
+                className="fm-apply"
+                style={{ background: '#1B2A4A' }}
+                onClick={enviarCodigoVerif}
+                disabled={verifSending}
+              >
+                {verifSending ? 'Enviando código...' : verifSentMsg ? 'Reenviar código por correo' : 'Enviar código a mi correo'}
+              </button>
+
+              {verifSentMsg && (
+                <div style={{
+                  marginTop: 10, padding: '10px 12px', borderRadius: 12,
+                  background: 'rgba(15,198,194,0.1)', border: '1px solid rgba(15,198,194,0.35)',
+                  fontSize: 13, color: 'var(--ion-text-color)',
+                }}>
+                  {verifSentMsg}
+                </div>
+              )}
+
+              <form onSubmit={confirmarCodigoVerif} style={{ marginTop: 14 }}>
+                <label className="pf-label">Código de 6 dígitos
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Ej: 482910"
+                    value={verifCodigo}
+                    onChange={e => setVerifCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    style={{ textAlign: 'center', fontSize: 20, letterSpacing: 6, fontWeight: 800 }}
+                  />
+                </label>
+                <button type="submit" className="fm-apply" disabled={saving || verifCodigo.length < 6}>
+                  {saving ? 'Verificando...' : 'Confirmar verificación'}
+                </button>
+              </form>
+            </div>
           </IonContent>
         </IonModal>
       </IonContent>

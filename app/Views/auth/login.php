@@ -44,7 +44,7 @@
                     <label>
                         <input type="checkbox" name="remember"> Recordarme
                     </label>
-                    <a href="#">Olvidaste tu contrasena?</a>
+                    <a href="<?= base_url('recuperar') ?>">¿Olvidaste tu contraseña?</a>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block btn-lg">Iniciar Sesion</button>
             </form>

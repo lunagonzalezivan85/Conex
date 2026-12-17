@@ -23,6 +23,7 @@ import { vacantesApi, serviciosApi, empresaApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ChatContactModal } from '../components/ChatContactModal';
 import { ServicioDetalleModal } from '../components/ServicioDetalleModal';
+import { CxAvatar } from '../components/CxAvatar';
 import '../theme/app.css';
 import '../theme/buscar.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
@@ -774,13 +775,14 @@ const Buscar: React.FC = () => {
                       onClick={() => setPostulanteModal(p)}
                     >
                       <div className="cx-cand-item-avatar-wrap">
-                        {p.avatar_url ? (
-                          <img src={p.avatar_url} alt={fullName} className="cx-cand-item-avatar-img" />
-                        ) : (
-                          <div className="cx-cand-item-avatar-fallback">
-                            {postInitials(p.nombre_completo)}
-                          </div>
-                        )}
+                        <CxAvatar
+                          key={`buscar-cand-${p.id}-${p.avatar_url || p.avatar || 'none'}`}
+                          src={p.avatar_url || p.avatar}
+                          name={fullName}
+                          size={48}
+                          imgClassName="cx-cand-item-avatar-img"
+                          fallbackClassName="cx-cand-item-avatar-fallback"
+                        />
                         {p.nueva && <span className="cx-cand-new-dot" />}
                       </div>
 
@@ -1153,15 +1155,12 @@ const Buscar: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-              <IonAvatar style={{ width: 56, height: 56 }}>
-                {postulanteModal.avatar_url ? (
-                  <img src={postulanteModal.avatar_url} alt={postulanteModal.nombre_completo} />
-                ) : (
-                  <div className="job-logo-fallback" style={{ width: 56, height: 56, fontSize: 22 }}>
-                    {(postulanteModal.nombre_completo || 'C')[0]}
-                  </div>
-                )}
-              </IonAvatar>
+              <CxAvatar
+                key={`modal-cand-${postulanteModal.id}-${postulanteModal.avatar_url || postulanteModal.avatar || 'none'}`}
+                src={postulanteModal.avatar_url || postulanteModal.avatar}
+                name={postulanteModal.nombre_completo}
+                size={56}
+              />
               <div>
                 <h4 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 700, color: 'var(--ion-text-color)' }}>
                   {toUpperName(postulanteModal.nombre_completo)}

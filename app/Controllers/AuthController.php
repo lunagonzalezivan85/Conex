@@ -5,6 +5,8 @@ namespace App\Controllers;
 use App\Models\UserModel;
 use App\Models\CandidatoModel;
 use App\Models\EmpresaModel;
+use App\Services\EmailTokenService;
+use App\Services\MailService;
 
 class AuthController extends BaseController
 {
@@ -62,6 +64,20 @@ class AuthController extends BaseController
         }
 
         $userModel->update($user['id'], ['last_login' => date('Y-m-d H:i:s')]);
+
+        // Enviar correo de verificación (no bloqueante)
+        try {
+            $emailReal = trim((string)($userData['email'] ?? ''));
+            if ($emailReal !== '' && !str_ends_with($emailReal, '@conex.local')) {
+                $mail = new MailService();
+                if ($mail->configurado()) {
+                    $tok = (new EmailTokenService())->emitir((int)$userId, 'verificar', 30);
+                    $mail->enviarVerificacion(array_merge($userData, ['id' => $userId]), $tok['codigo'], $tok['token']);
+                }
+            }
+        } catch (\Throwable $e) {
+            // No bloquear el registro si falla SMTP
+        }
 
         $this->session->set([
             'user_id' => $user['id'],
@@ -149,6 +165,20 @@ class AuthController extends BaseController
             ]);
         }
 
+        // Enviar correo de verificación (no bloqueante)
+        try {
+            $emailReal = trim((string)($userData['email'] ?? ''));
+            if ($emailReal !== '' && !str_ends_with($emailReal, '@conex.local')) {
+                $mail = new MailService();
+                if ($mail->configurado()) {
+                    $tok = (new EmailTokenService())->emitir((int)$userId, 'verificar', 30);
+                    $mail->enviarVerificacion(array_merge($userData, ['id' => $userId]), $tok['codigo'], $tok['token']);
+                }
+            }
+        } catch (\Throwable $e) {
+            // No bloquear el registro si falla SMTP
+        }
+
         $this->session->set([
             'user_id' => $userId,
             'nombre' => $userData['nombre'],
@@ -186,8 +216,104 @@ class AuthController extends BaseController
 
     public function verificar($token)
     {
-        // TODO: Activar cuando tengamos servicio de email/SMS
-        // Por ahora las cuentas se crean activas
-        return redirect()->to('login')->with('info', 'La verificacion por correo estara disponible proximamente.');
+        $tokenSvc = new EmailTokenService();
+        $row = $tokenSvc->buscarPorToken((string)$token, 'verificar');
+        if (!$row) {
+            return redirect()->to('login')->with('error', 'El enlace de verificación es inválido o ya expiró.');
+        }
+
+        $db = \Config\Database::connect();
+        $db->table('auth_user')
+            ->where('id', (int)$row['user_id'])
+            ->update([
+                'email_verificado_at' => date('Y-m-d H:i:s'),
+                'updated_at'          => date('Y-m-d H:i:s'),
+            ]);
+        $tokenSvc->consumir((int)$row['id']);
+
+        return redirect()->to('login')->with('info', '¡Tu correo electrónico fue verificado correctamente! Ya puedes iniciar sesión.');
+    }
+
+    public function recuperarForm(): string
+    {
+        return view('layouts/publico', [
+            'content' => view('auth/recuperar'),
+            'css' => ['auth.css'],
+        ]);
+    }
+
+    public function enviarRecuperacion()
+    {
+        $identificador = trim((string)($this->request->getPost('identificador') ?? ''));
+        if ($identificador === '') {
+            return redirect()->back()->withInput()->with('error', 'Ingresa tu correo electrónico o usuario.');
+        }
+
+        $db = \Config\Database::connect();
+        $user = $db->table('auth_user')
+            ->groupStart()
+            ->where('email', $identificador)
+            ->orWhere('usuario', $identificador)
+            ->groupEnd()
+            ->where('deleted_at IS NULL', null, false)
+            ->get()->getRowArray();
+
+        if ($user && !empty($user['email']) && !str_ends_with((string)$user['email'], '@conex.local')) {
+            try {
+                $tokenSvc = new EmailTokenService();
+                if (!$tokenSvc->envioReciente((int)$user['id'], 'recuperar', 60)) {
+                    $tok = $tokenSvc->emitir((int)$user['id'], 'recuperar', 30);
+                    (new MailService())->enviarRecuperacion($user, $tok['codigo'], $tok['token']);
+                }
+            } catch (\Throwable $e) {
+                // Respuesta genérica por seguridad
+            }
+        }
+
+        return redirect()->to('recuperar')->with('info', 'Si existe una cuenta con ese correo, enviamos un enlace y código de verificación para restaurar tu contraseña.');
+    }
+
+    public function restaurarForm($token)
+    {
+        $row = (new EmailTokenService())->buscarPorToken((string)$token, 'recuperar');
+        if (!$row) {
+            return redirect()->to('recuperar')->with('error', 'El enlace de recuperación es inválido o expiró. Solicita uno nuevo.');
+        }
+
+        return view('layouts/publico', [
+            'content' => view('auth/restaurar', ['token' => $token]),
+            'css' => ['auth.css'],
+        ]);
+    }
+
+    public function procesarRestaurar($token)
+    {
+        $tokenSvc = new EmailTokenService();
+        $row = $tokenSvc->buscarPorToken((string)$token, 'recuperar');
+        if (!$row) {
+            return redirect()->to('recuperar')->with('error', 'El enlace de recuperación es inválido o expiró.');
+        }
+
+        $password = (string)($this->request->getPost('password') ?? '');
+        $confirm  = (string)($this->request->getPost('password_confirm') ?? '');
+
+        if (strlen($password) < 6) {
+            return redirect()->back()->with('error', 'La contraseña debe tener al menos 6 caracteres.');
+        }
+        if ($password !== $confirm) {
+            return redirect()->back()->with('error', 'Las contraseñas no coinciden.');
+        }
+
+        $db = \Config\Database::connect();
+        $db->table('auth_user')->where('id', (int)$row['user_id'])->update([
+            'password'   => password_hash($password, PASSWORD_BCRYPT),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        if ($db->tableExists('api_token')) {
+            $db->table('api_token')->where('user_id', (int)$row['user_id'])->delete();
+        }
+        $tokenSvc->consumir((int)$row['id']);
+
+        return redirect()->to('login')->with('info', '¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva clave.');
     }
 }

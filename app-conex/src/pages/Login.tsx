@@ -21,7 +21,12 @@ const Login: React.FC = () => {
 
   const [vista, setVista] = useState<'opciones' | 'login' | 'recuperar'>('opciones');
   const [recIdentificador, setRecIdentificador] = useState('');
+  const [recPaso, setRecPaso] = useState<1 | 2>(1);
+  const [recCodigo, setRecCodigo] = useState('');
+  const [recNewPass, setRecNewPass] = useState('');
+  const [recConfirmPass, setRecConfirmPass] = useState('');
   const [recMsg, setRecMsg] = useState('');
+  const [recSuccess, setRecSuccess] = useState('');
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -80,6 +85,7 @@ const Login: React.FC = () => {
     e.preventDefault();
     if (busy) return;
     setError('');
+    setRecSuccess('');
     const id = recIdentificador.trim();
     if (!id) {
       setError('Ingresa tu usuario, correo o teléfono');
@@ -88,10 +94,48 @@ const Login: React.FC = () => {
     setBusy(true);
     try {
       const res = await authApi.recuperar(id);
-      setRecMsg(res?.message || 'Si la cuenta existe, un asesor te contactará.');
+      setRecMsg(res?.message || 'Te enviamos un código de 6 dígitos a tu correo.');
+      setRecPaso(2);
     } catch (err) {
       const e2 = err as ApiError;
       setError(e2.status === 429 ? 'Demasiados intentos. Espera un momento.' : (e2.error || 'No se pudo enviar la solicitud.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRestaurar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+    const cod = recCodigo.replace(/\D/g, '').trim();
+    if (cod.length !== 6) {
+      setError('Ingresa el código de 6 dígitos que enviamos a tu correo');
+      return;
+    }
+    if (recNewPass.length < 6) {
+      setError('La nueva contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+    if (recNewPass !== recConfirmPass) {
+      setError('Las contraseñas no coinciden');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await authApi.restaurarPassword({
+        identificador: recIdentificador.trim(),
+        codigo: cod,
+        password: recNewPass,
+      });
+      setRecSuccess(res?.message || '¡Contraseña actualizada! Ya puedes iniciar sesión.');
+      setRecCodigo('');
+      setRecNewPass('');
+      setRecConfirmPass('');
+      setRecPaso(1);
+    } catch (err) {
+      const e2 = err as ApiError;
+      setError(e2.status === 429 ? 'Demasiados intentos. Espera un momento.' : (e2.error || 'Código inválido o expirado.'));
     } finally {
       setBusy(false);
     }
@@ -182,6 +226,8 @@ const Login: React.FC = () => {
                     onClick={() => {
                       setError('');
                       setRecMsg('');
+                      setRecSuccess('');
+                      setRecPaso(1);
                       setVista('login');
                     }}
                     style={{
@@ -202,27 +248,43 @@ const Login: React.FC = () => {
                   </button>
                 </div>
 
-                <h1 className="auth-title">Recuperar acceso</h1>
-                <p className="auth-sub" style={{ marginBottom: 20 }}>
-                  Ingresa tu usuario, correo o teléfono y un asesor te ayudará a restablecer tu contraseña
+                <h1 className="auth-title">Restaurar contraseña</h1>
+                <p className="auth-sub" style={{ marginBottom: 18 }}>
+                  {recSuccess
+                    ? 'Tu contraseña se actualizó correctamente'
+                    : recPaso === 1
+                    ? 'Ingresa tu correo o usuario y te enviaremos un código de 6 dígitos'
+                    : 'Ingresa el código recibido en tu correo y define tu nueva contraseña'}
                 </p>
 
-                {recMsg ? (
-                  <div style={{
-                    background: 'rgba(15,118,110,.1)', border: '1px solid rgba(15,118,110,.3)',
-                    borderRadius: 12, padding: '14px 16px', fontSize: 14, color: 'var(--ion-text-color)', lineHeight: 1.5,
-                  }}>
-                    {recMsg}
-                    <div style={{ marginTop: 10, fontSize: 13, color: 'var(--cx-muted)' }}>
-                      También puedes escribirnos por WhatsApp para atención más rápida.
+                {recSuccess ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{
+                      background: 'rgba(16,185,129,.12)', border: '1px solid rgba(16,185,129,.35)',
+                      borderRadius: 12, padding: '14px 16px', fontSize: 14, color: 'var(--ion-text-color)', lineHeight: 1.5,
+                    }}>
+                      {recSuccess}
                     </div>
+                    <IonButton
+                      expand="block"
+                      className="auth-btn"
+                      onClick={() => {
+                        setUsuario(recIdentificador.trim());
+                        setPassword('');
+                        setRecSuccess('');
+                        setRecMsg('');
+                        setVista('login');
+                      }}
+                    >
+                      Ir a iniciar sesión
+                    </IonButton>
                   </div>
-                ) : (
+                ) : recPaso === 1 ? (
                   <form onSubmit={submitRecuperar} className="auth-form">
                     <IonItem className="auth-item" lines="none">
                       <IonIcon icon={personOutline} slot="start" />
                       <IonInput
-                        placeholder="Usuario, correo o teléfono"
+                        placeholder="Correo electrónico o usuario"
                         value={recIdentificador}
                         onIonInput={e => setRecIdentificador(e.detail.value ?? '')}
                         required
@@ -236,8 +298,76 @@ const Login: React.FC = () => {
                     )}
 
                     <IonButton expand="block" type="submit" disabled={busy} className="auth-btn">
-                      {busy ? <IonSpinner name="crescent" /> : 'Solicitar restablecimiento'}
+                      {busy ? <IonSpinner name="crescent" /> : 'Enviar código por correo'}
                     </IonButton>
+                  </form>
+                ) : (
+                  <form onSubmit={submitRestaurar} className="auth-form">
+                    {recMsg && (
+                      <div style={{
+                        background: 'rgba(15,198,194,.1)', border: '1px solid rgba(15,198,194,.35)',
+                        borderRadius: 12, padding: '10px 12px', fontSize: 12.5, color: 'var(--ion-text-color)', marginBottom: 10,
+                      }}>
+                        {recMsg}
+                      </div>
+                    )}
+
+                    <IonItem className="auth-item" lines="none">
+                      <IonInput
+                        type="text"
+                        inputmode="numeric"
+                        maxlength={6}
+                        placeholder="Código de 6 dígitos"
+                        value={recCodigo}
+                        onIonInput={e => setRecCodigo((e.detail.value ?? '').replace(/\D/g, '').slice(0, 6))}
+                        required
+                      />
+                    </IonItem>
+
+                    <IonItem className="auth-item" lines="none">
+                      <IonIcon icon={lockClosedOutline} slot="start" />
+                      <IonInput
+                        type="password"
+                        placeholder="Nueva contraseña (mín. 6 caracteres)"
+                        value={recNewPass}
+                        onIonInput={e => setRecNewPass(e.detail.value ?? '')}
+                        required
+                      >
+                        <IonInputPasswordToggle slot="end" />
+                      </IonInput>
+                    </IonItem>
+
+                    <IonItem className="auth-item" lines="none">
+                      <IonIcon icon={lockClosedOutline} slot="start" />
+                      <IonInput
+                        type="password"
+                        placeholder="Confirmar nueva contraseña"
+                        value={recConfirmPass}
+                        onIonInput={e => setRecConfirmPass(e.detail.value ?? '')}
+                        required
+                      />
+                    </IonItem>
+
+                    {error && (
+                      <IonText color="danger" className="auth-error">
+                        <small>{error}</small>
+                      </IonText>
+                    )}
+
+                    <IonButton expand="block" type="submit" disabled={busy} className="auth-btn">
+                      {busy ? <IonSpinner name="crescent" /> : 'Guardar nueva contraseña'}
+                    </IonButton>
+
+                    <div style={{ textAlign: 'center', marginTop: 8 }}>
+                      <IonButton
+                        fill="clear"
+                        size="small"
+                        onClick={() => { setError(''); setRecPaso(1); }}
+                        style={{ fontSize: 12.5, textTransform: 'none' }}
+                      >
+                        ¿No llegó el correo? Enviar otro código
+                      </IonButton>
+                    </div>
                   </form>
                 )}
               </>
