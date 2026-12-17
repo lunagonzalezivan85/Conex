@@ -11,7 +11,7 @@ import {
   chevronForward, logoWhatsapp, sendOutline, cashOutline, personOutline,
 } from 'ionicons/icons';
 import { useAuth } from '../context/AuthContext';
-import { candidatoApi, empresaApi, notificacionesApi } from '../services/api';
+import { candidatoApi, empresaApi } from '../services/api';
 import '../theme/app.css';
 import { useCxToast } from '../utils/cxFeedback';
 import { toSentenceCase, toUpperName } from '../utils/text';
@@ -38,7 +38,6 @@ const Solicitudes: React.FC = () => {
       const [solRes, postRes] = await Promise.all([
         candidatoApi.solicitudes().catch(() => null),
         user?.role === 'candidato' ? candidatoApi.postulaciones().catch(() => null) : Promise.resolve(null),
-        notificacionesApi.marcarLeidas().catch(() => null),
       ]);
       if (solRes?.data) {
         setRecibidas(solRes.data.recibidas || []);
@@ -115,6 +114,23 @@ const Solicitudes: React.FC = () => {
     if (!tel) return '';
     const digits = tel.replace(/\D/g, '');
     return digits.length === 8 ? `505${digits}` : digits;
+  };
+
+  const formatEstadoLabel = (est?: string) => {
+    const map: Record<string, string> = {
+      pendiente: 'Pendiente',
+      en_revision: 'En revisión',
+      aceptado: 'Aceptado',
+      rechazado: 'Rechazado',
+      rechazada: 'Descartado',
+      finalizado: 'Finalizado',
+      enviada: 'Enviada',
+      entrevista: 'Entrevista',
+      oferta: 'Oferta',
+      contratado: 'Contratado',
+    };
+    const key = (est || '').toLowerCase().trim();
+    return map[key] || (est ? est.replace(/_/g, ' ') : 'Activa');
   };
 
   const getInitials = (name?: string) => {
@@ -398,7 +414,7 @@ const Solicitudes: React.FC = () => {
                             </span>
                           ) : (
                             <span className={`cx-inbox-status-pill ${s.estado}`}>
-                              {s.estado}
+                              {formatEstadoLabel(s.estado)}
                             </span>
                           )}
 

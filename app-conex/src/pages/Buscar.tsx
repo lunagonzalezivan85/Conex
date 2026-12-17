@@ -22,6 +22,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { vacantesApi, serviciosApi, empresaApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ChatContactModal } from '../components/ChatContactModal';
+import { ServicioDetalleModal } from '../components/ServicioDetalleModal';
 import '../theme/app.css';
 import '../theme/buscar.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
@@ -88,6 +89,8 @@ const Buscar: React.FC = () => {
     data: any;
   } | null>(null);
   const [prestadorChat, setPrestadorChat] = useState<any | null>(null);
+  const [servicioDetalle, setServicioDetalle] = useState<any | null>(null);
+  const [brokenSrvAvatars, setBrokenSrvAvatars] = useState<Record<string, boolean>>({});
   const [presentToast] = useCxToast();
   const [presentAlert] = useCxAlert();
   const { user } = useAuth();
@@ -856,27 +859,41 @@ const Buscar: React.FC = () => {
           ) : (
             <div className="buscar-list">
               {servicios.map(s => (
-                <IonCard key={s.id} className="job-card">
+                <IonCard
+                  key={s.id}
+                  className="job-card cx-srv-card"
+                  button
+                  onClick={() => setServicioDetalle(s)}
+                >
                   <IonCardContent>
                     <div className="job-row">
                       <IonAvatar className="job-logo">
-                        {s.avatar_url
-                          ? <img src={s.avatar_url} alt={s.nombre_publico} />
-                          : <div className="job-logo-fallback">{(s.nombre_publico || s.oficio || 'S')[0]}</div>}
+                        {s.avatar_url && !brokenSrvAvatars[String(s.id)]
+                          ? (
+                            <img
+                              src={s.avatar_url}
+                              alt={s.nombre_publico}
+                              onError={() => setBrokenSrvAvatars(prev => ({ ...prev, [String(s.id)]: true }))}
+                            />
+                          )
+                          : <div className="job-logo-fallback">{(s.nombre_publico || s.oficio || 'S')[0].toUpperCase()}</div>}
                       </IonAvatar>
                       <div className="job-info">
-                        <div className="job-title">{s.oficio}</div>
-                        <div className="job-company">{s.nombre_publico}</div>
+                        <div className="job-title">{toSentenceCase(s.oficio)}</div>
+                        <div className="job-company">{toUpperName(s.nombre_publico)}</div>
+                        {s.descripcion && (
+                          <div className="cx-srv-card-desc">{s.descripcion}</div>
+                        )}
                         <div className="job-meta">
                           <IonIcon icon={locationOutline} />
-                          {s.zona || s.ciudad || 'Tu zona'}
-                          {s.precio_desde && (
-                            <IonBadge color="primary" className="job-badge">
-                              Desde ${s.precio_desde}{s.precio_tipo === 'hora' ? '/h' : ''}
-                            </IonBadge>
-                          )}
+                          <span>{s.zona || s.ciudad || 'Nicaragua'}</span>
+                          <IonBadge color="primary" className="job-badge">
+                            {s.precio_desde && Number(s.precio_desde) > 0
+                              ? `Desde C$${Number(s.precio_desde).toLocaleString('es-NI')}${s.precio_tipo === 'por_hora' || s.precio_tipo === 'hora' ? '/h' : ''}`
+                              : 'A convenir'}
+                          </IonBadge>
                         </div>
-                        {s.disponible === 1 && (
+                        {Number(s.disponible) === 1 && (
                           <div className="job-meta">
                             <IonBadge className="job-badge-disp">
                               <IonIcon icon={navigateOutline} /> Disponible ahora
@@ -884,15 +901,18 @@ const Buscar: React.FC = () => {
                           </div>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        className="cx-chat-bubble-btn"
-                        title={`Chatear con ${s.nombre_publico}`}
-                        onClick={e => { e.stopPropagation(); contactar(s); }}
-                        aria-label="Chatear con prestador"
-                      >
-                        <IonIcon icon={chatbubbleEllipsesOutline} />
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="cx-chat-bubble-btn"
+                          title={`Chatear con ${s.nombre_publico}`}
+                          onClick={e => { e.stopPropagation(); contactar(s); }}
+                          aria-label="Chatear con prestador"
+                        >
+                          <IonIcon icon={chatbubbleEllipsesOutline} />
+                        </button>
+                        <IonIcon icon={chevronForward} className="job-chevron" />
+                      </div>
                     </div>
                   </IonCardContent>
                 </IonCard>
@@ -938,7 +958,16 @@ const Buscar: React.FC = () => {
                         {(v.salario_min || v.salario_max) && (
                           <div className="job-meta">
                             <IonIcon icon={cashOutline} />
-                            {v.salario_min} - {v.salario_max} {v.moneda}
+                            {(() => {
+                              const sym = v.moneda === 'USD' ? '$' : 'C$';
+                              const mn = v.salario_min ? Number(v.salario_min) : 0;
+                              const mx = v.salario_max ? Number(v.salario_max) : 0;
+                              const fmt = (n: number) => n.toLocaleString('es-NI', { maximumFractionDigits: 0 });
+                              if (mn && mx && mn !== mx) return `${sym}${fmt(mn)} – ${sym}${fmt(mx)}`;
+                              if (mn) return `${sym}${fmt(mn)}`;
+                              if (mx) return `${sym}${fmt(mx)}`;
+                              return 'Salario a convenir';
+                            })()}
                           </div>
                         )}
                       </div>
@@ -951,7 +980,16 @@ const Buscar: React.FC = () => {
           )
         )}
 
-        <IonInfiniteScroll onIonInfinite={cargarMas} disabled={meta.current_page >= meta.last_page}>
+        <IonInfiniteScroll
+          onIonInfinite={cargarMas}
+          disabled={
+            modo === 'postulantes'
+              ? true
+              : modo === 'servicios'
+              ? servMeta.current_page >= servMeta.last_page
+              : meta.current_page >= meta.last_page
+          }
+        >
           <IonInfiniteScrollContent loadingSpinner="crescent" loadingText="Cargando..." />
         </IonInfiniteScroll>
       </IonContent>
@@ -1077,6 +1115,14 @@ const Buscar: React.FC = () => {
           </button>
         </div>
       </IonModal>
+
+      {/* Sheet Modal de Detalle de Servicio (para Empresa y Candidato) */}
+      <ServicioDetalleModal
+        servicio={servicioDetalle}
+        isOpen={!!servicioDetalle}
+        onClose={() => setServicioDetalle(null)}
+        onContactar={contactar}
+      />
 
       {/* Sheet Modal de Chat tipo Messenger para contactar al prestador */}
       <ChatContactModal

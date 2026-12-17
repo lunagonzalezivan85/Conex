@@ -160,7 +160,14 @@ const VacanteDetalle: React.FC = () => {
     },
     (vacante?.salario_min || vacante?.salario_max) && {
       icon: cashOutline, label: 'Salario',
-      value: `${vacante.moneda === 'USD' ? '$' : 'C$'}${Number(vacante.salario_min || 0).toLocaleString()} - ${vacante.moneda === 'USD' ? '$' : 'C$'}${Number(vacante.salario_max || 0).toLocaleString()}`,
+      value: (() => {
+        const sym = vacante.moneda === 'USD' ? '$' : 'C$';
+        const mn = Number(vacante.salario_min || 0);
+        const mx = Number(vacante.salario_max || 0);
+        const fmt = (n: number) => n.toLocaleString('es-NI', { maximumFractionDigits: 0 });
+        if (mn && mx && mn !== mx) return `${sym}${fmt(mn)} – ${sym}${fmt(mx)}`;
+        return `${sym}${fmt(mn || mx)}`;
+      })(),
     },
     vacante?.anios_experiencia !== undefined && vacante?.anios_experiencia !== null && {
       icon: briefcaseOutline, label: 'Experiencia',
@@ -238,7 +245,7 @@ const VacanteDetalle: React.FC = () => {
             )}
           </div>
           <div className="vd-badges">
-            <span className="vd-badge vd-badge-primary">{vacante.modalidad}</span>
+            <span className="vd-badge vd-badge-primary">{toSentenceCase(vacante.modalidad)}</span>
             {vacante.categoria_nombre && <span className="vd-badge">{vacante.categoria_nombre}</span>}
             {vacante.tipo_contrato_nombre && <span className="vd-badge">{vacante.tipo_contrato_nombre}</span>}
             {Number(vacante.destacada) === 1 && <span className="vd-badge vd-badge-star">Destacada</span>}

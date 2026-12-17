@@ -64,6 +64,7 @@ export const ChatMessenger: React.FC = () => {
   );
   const [loading, setLoading] = useState(true);
   const [contactoData, setContactoData] = useState<any>(null);
+  const [serviceInfo, setServiceInfo] = useState<any>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
@@ -76,6 +77,16 @@ export const ChatMessenger: React.FC = () => {
   };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!paramServicioId) return;
+    serviciosApi
+      .show(Number(paramServicioId))
+      .then(res => {
+        if (res?.data) setServiceInfo(res.data);
+      })
+      .catch(() => {});
+  }, [paramServicioId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -632,14 +643,16 @@ export const ChatMessenger: React.FC = () => {
                 <div className="cx-ro-detail-text">
                   <span className="cx-ro-label">Ubicación y Cobertura</span>
                   <strong className="cx-ro-val">
-                    {contactoData?.prestador_ciudad || contactoData?.ciudad || 'Nicaragua'}
-                    {contactoData?.prestador_zona_servicio || contactoData?.zona ? ` · ${contactoData?.prestador_zona_servicio || contactoData?.zona}` : ''}
+                    {contactoData?.prestador_ciudad || contactoData?.ciudad || serviceInfo?.ciudad || 'Nicaragua'}
+                    {(contactoData?.prestador_zona_servicio || contactoData?.zona || serviceInfo?.zona)
+                      ? ` · ${contactoData?.prestador_zona_servicio || contactoData?.zona || serviceInfo?.zona}`
+                      : ''}
                   </strong>
                 </div>
               </div>
 
               {/* Tarifa de referencia */}
-              {(contactoData?.precio_desde || paramPrecio) && (
+              {(contactoData?.precio_desde || paramPrecio || serviceInfo?.precio_desde) && (
                 <div className="cx-ro-detail-item">
                   <div className="cx-ro-icon-circle">
                     <IonIcon icon={cashOutline} />
@@ -647,7 +660,7 @@ export const ChatMessenger: React.FC = () => {
                   <div className="cx-ro-detail-text">
                     <span className="cx-ro-label">Tarifa de Referencia</span>
                     <strong className="cx-ro-val">
-                      Desde C$ {formatPrice(contactoData?.precio_desde || paramPrecio)}
+                      Desde C$ {formatPrice(contactoData?.precio_desde || paramPrecio || serviceInfo?.precio_desde)}
                     </strong>
                   </div>
                 </div>
@@ -661,20 +674,32 @@ export const ChatMessenger: React.FC = () => {
                 <div className="cx-ro-detail-text">
                   <span className="cx-ro-label">Disponibilidad</span>
                   <strong className="cx-ro-val">
-                    {contactoData?.prestador_disponible_ahora
+                    {contactoData?.prestador_disponible_ahora || Number(serviceInfo?.disponible) === 1
                       ? '🟢 Disponible Ahora para coordinar'
-                      : contactoData?.prestador_disponibilidad || 'Horario habitual y previa cita'}
+                      : contactoData?.prestador_disponibilidad || serviceInfo?.experiencia_label || 'Horario habitual y previa cita'}
                   </strong>
                 </div>
               </div>
 
               {/* Sobre el trabajador / descripción del servicio */}
-              {(contactoData?.prestador_sobre_mi || contactoData?.servicio_descripcion) && (
+              {(contactoData?.prestador_sobre_mi || contactoData?.servicio_descripcion || serviceInfo?.descripcion || serviceInfo?.sobre_mi) && (
                 <div className="cx-ro-detail-item block">
                   <span className="cx-ro-label">Sobre la experiencia y el servicio</span>
                   <p className="cx-ro-bio">
-                    {contactoData?.prestador_sobre_mi || contactoData?.servicio_descripcion}
+                    {contactoData?.servicio_descripcion || serviceInfo?.descripcion || contactoData?.prestador_sobre_mi || serviceInfo?.sobre_mi}
                   </p>
+                </div>
+              )}
+
+              {/* Habilidades del prestador si están disponibles */}
+              {Array.isArray(serviceInfo?.habilidades) && serviceInfo.habilidades.length > 0 && (
+                <div className="cx-ro-detail-item block">
+                  <span className="cx-ro-label">Habilidades</span>
+                  <div className="cx-srv-chips" style={{ marginTop: 6 }}>
+                    {serviceInfo.habilidades.slice(0, 10).map((h: any) => (
+                      <span key={h.id || h.nombre} className="cx-srv-chip">{h.nombre}</span>
+                    ))}
+                  </div>
                 </div>
               )}
 

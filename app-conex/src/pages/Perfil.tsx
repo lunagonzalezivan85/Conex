@@ -11,7 +11,7 @@ import {
   cameraOutline, createOutline, addOutline, trashOutline, closeOutline,
   schoolOutline, sparklesOutline, languageOutline, chevronForward,
   cloudUploadOutline, downloadOutline, shieldCheckmarkOutline, trashBinOutline,
-  openOutline,
+  openOutline, searchOutline, checkmarkOutline,
 } from 'ionicons/icons';
 import { Geolocation } from '@capacitor/geolocation';
 import { useAuth } from '../context/AuthContext';
@@ -1333,93 +1333,147 @@ const Perfil: React.FC = () => {
           </IonContent>
         </IonModal>
 
-        {/* Modal 4: Habilidades */}
-        <IonModal isOpen={activeModal === 'habilidades'} onDidDismiss={() => setActiveModal(null)} initialBreakpoint={0.9} breakpoints={[0, 0.9, 1]} className="filtros-modal">
-          <IonContent>
-            <div className="fm-head">
-              <button className="fm-close" onClick={() => setActiveModal(null)}><IonIcon icon={closeOutline} /></button>
+        {/* Modal 4: Habilidades (Buscador instantáneo + clic para agregar) */}
+        <IonModal
+          isOpen={activeModal === 'habilidades'}
+          onDidDismiss={() => {
+            setActiveModal(null);
+            setSkillSearch('');
+          }}
+          initialBreakpoint={0.92}
+          breakpoints={[0, 0.92, 1]}
+          className="filtros-modal cx-skills-modal"
+        >
+          <div className="cx-srv-modal-shell">
+            {/* Header fijo con fondo sólido (evita solapamiento al hacer scroll) */}
+            <div className="fm-head cx-sticky-modal-head">
+              <button
+                type="button"
+                className="fm-close"
+                onClick={() => {
+                  setActiveModal(null);
+                  setSkillSearch('');
+                }}
+                aria-label="Cerrar habilidades"
+              >
+                <IonIcon icon={closeOutline} />
+              </button>
               <span className="fm-title">Mis habilidades ({selectedSkills.length})</span>
               <span style={{ width: 36 }} />
             </div>
 
-            <div className="pf-form">
-              <label className="pf-label">Buscar habilidad
+            {/* Buscador fijo arriba + barra horizontal de categorías */}
+            <div className="cx-skills-top-bar">
+              <div className="cx-skills-search-box">
+                <IonIcon icon={searchOutline} />
                 <input
                   type="text"
-                  placeholder="Escribe para filtrar (ej: ventas, soldadura...)"
+                  placeholder="Buscar habilidad (ej: Excel, Ventas, Soldadura...)"
                   value={skillSearch}
                   onChange={e => setSkillSearch(e.target.value)}
                 />
-              </label>
+                {skillSearch && (
+                  <button
+                    type="button"
+                    className="cx-skills-clear-btn"
+                    onClick={() => setSkillSearch('')}
+                    aria-label="Limpiar búsqueda"
+                  >
+                    <IonIcon icon={closeOutline} />
+                  </button>
+                )}
+              </div>
 
-              {selectedSkills.length > 0 && (
-                <div className="pf-label">Seleccionadas ({selectedSkills.length})
-                  <div className="fm-pills">
-                    {selectedSkills.map(s => {
-                      const h = catalogoHabilidades.find((x: any) => Number(x.id) === Number(s.habilidad_id));
+              <div className="cx-skills-cats-row">
+                <button
+                  type="button"
+                  className={`cx-skills-cat-pill ${skillCatFilter === '' ? 'active' : ''}`}
+                  onClick={() => setSkillCatFilter('')}
+                >
+                  Todas
+                </button>
+                {categorias.map(c => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    className={`cx-skills-cat-pill ${Number(skillCatFilter) === Number(c.id) ? 'active' : ''}`}
+                    onClick={() => setSkillCatFilter(Number(c.id))}
+                  >
+                    {c.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <IonContent className="cx-srv-modal-content">
+              <div className="cx-skills-body">
+                {/* Resultados inmediatos: tocar para agregar / quitar */}
+                <div className="cx-skills-sec-title">
+                  {skillSearch.trim()
+                    ? `Resultados para "${skillSearch.trim()}" (${filteredSkills.length})`
+                    : `Habilidades disponibles (${filteredSkills.length}) · Toca para agregar`}
+                </div>
+
+                {filteredSkills.length === 0 ? (
+                  <div className="cx-skills-empty">
+                    No encontramos habilidades con "{skillSearch.trim() || 'ese filtro'}". Prueba otra palabra clave.
+                  </div>
+                ) : (
+                  <div className="cx-skills-results">
+                    {filteredSkills.slice(0, 60).map((h: any) => {
+                      const active = selectedSkills.some(s => s.habilidad_id === Number(h.id));
                       return (
                         <button
                           type="button"
-                          key={s.habilidad_id}
-                          className="fm-pill active"
-                          onClick={() => toggleSkill(s.habilidad_id)}
+                          key={h.id}
+                          className={`cx-skill-row ${active ? 'added' : ''}`}
+                          onClick={() => toggleSkill(Number(h.id))}
                         >
-                          {h?.nombre || `#${s.habilidad_id}`} ✕
+                          <span className="cx-skill-row-name">{h.nombre}</span>
+                          <span className="cx-skill-row-action">
+                            <IonIcon icon={active ? checkmarkOutline : addOutline} />
+                            {active ? 'Agregada' : 'Agregar'}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              )}
+                )}
 
-              <div className="pf-label">Filtrar por categoría
-                <div className="fm-pills">
-                  <button
-                    type="button"
-                    className={`fm-pill ${skillCatFilter === '' ? 'active' : ''}`}
-                    onClick={() => setSkillCatFilter('')}
-                  >
-                    Todas
-                  </button>
-                  {categorias.map(c => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      className={`fm-pill ${Number(skillCatFilter) === Number(c.id) ? 'active' : ''}`}
-                      onClick={() => setSkillCatFilter(Number(c.id))}
-                    >
-                      {c.nombre}
-                    </button>
-                  ))}
-                </div>
+                {/* Resumen compacto de seleccionadas (sin tapar el buscador) */}
+                {selectedSkills.length > 0 && (
+                  <div className="cx-skills-selected-block">
+                    <div className="cx-skills-sec-title">
+                      Tus habilidades seleccionadas ({selectedSkills.length})
+                    </div>
+                    <div className="cx-skills-selected-chips">
+                      {selectedSkills.map(s => {
+                        const h = catalogoHabilidades.find((x: any) => Number(x.id) === Number(s.habilidad_id));
+                        return (
+                          <button
+                            type="button"
+                            key={s.habilidad_id}
+                            className="cx-skill-sel-chip"
+                            onClick={() => toggleSkill(s.habilidad_id)}
+                          >
+                            <span>{h?.nombre || `#${s.habilidad_id}`}</span>
+                            <IonIcon icon={closeOutline} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
+            </IonContent>
 
-              <div className="pf-label">Toca para seleccionar tus habilidades
-                <div className="fm-pills">
-                  {filteredSkills.length === 0 && (
-                    <p className="pf-hint">Sin resultados para "{skillSearch}"</p>
-                  )}
-                  {filteredSkills.map((h: any) => {
-                    const active = selectedSkills.some(s => s.habilidad_id === Number(h.id));
-                    return (
-                      <button
-                        type="button"
-                        key={h.id}
-                        className={`fm-pill ${active ? 'active' : ''}`}
-                        onClick={() => toggleSkill(Number(h.id))}
-                      >
-                        {h.nombre}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
+            {/* Footer fijo de guardado */}
+            <div className="fm-footer cx-srv-footer">
               <button type="button" className="fm-apply" onClick={saveSkills} disabled={saving}>
                 {saving ? 'Guardando...' : `Guardar (${selectedSkills.length}) habilidades`}
               </button>
             </div>
-          </IonContent>
+          </div>
         </IonModal>
 
         {/* Modal 5: Experiencia Laboral */}

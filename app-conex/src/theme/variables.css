@@ -1,3 +1,27 @@
+/* Protección contra escalado de fuente del sistema operativo / navegador */
+html {
+  font-size: 16px !important;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+body,
+ion-app {
+  font-size: 14px;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+/* Evitar desbordes en headers, botones y labels si el dispositivo usa fuentes amplias */
+ion-tab-button ion-label {
+  font-size: 10.5px !important;
+  line-height: 1.15 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
 /* CONEX - Paleta de marca + soporte tema claro/oscuro del dispositivo
    Azul marino #1B2A4A | Naranja #F97316 | Turquesa #0FC6C2 */
 

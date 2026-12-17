@@ -13,15 +13,18 @@ import {
   personOutline, shieldCheckmark, chatbubbleEllipsesOutline,
 } from 'ionicons/icons';
 import { useAuth } from '../context/AuthContext';
-import { empresaApi, serviciosApi, vacantesApi, notificacionesApi } from '../services/api';
+import { useNotifications } from '../context/NotificationsContext';
+import { empresaApi, serviciosApi, vacantesApi } from '../services/api';
 import { catIcon } from '../utils/categoriaIcons';
 import { ChatContactModal } from '../components/ChatContactModal';
+import { ServicioDetalleModal } from '../components/ServicioDetalleModal';
 import '../theme/app.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
 import { toSentenceCase, toUpperName } from '../utils/text';
 
 const Dashboard: React.FC = () => {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const router = useIonRouter();
   const [presentToast] = useCxToast();
   const [presentAlert] = useCxAlert();
@@ -32,39 +35,31 @@ const Dashboard: React.FC = () => {
   const [categorias, setCategorias] = useState<any[]>([]);
   const [prestadores, setPrestadores] = useState<any[]>([]);
   const [prestadorChat, setPrestadorChat] = useState<any | null>(null);
-  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [servicioDetalle, setServicioDetalle] = useState<any | null>(null);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
   const load = async () => {
     try {
-      const notifPromise = notificacionesApi.resumen().catch(() => null);
       if (user?.role === 'empresa') {
-        const [res, s, f, vPub, notifs] = await Promise.all([
+        const [res, s, f, vPub] = await Promise.all([
           empresaApi.vacantes({ per_page: 5 }).catch(() => ({ data: [] })),
           serviciosApi.list({ per_page: 8 }).catch(() => null),
           vacantesApi.filtros().catch(() => null),
           vacantesApi.list({ per_page: 6 }).catch(() => ({ data: [] })),
-          notifPromise,
         ]);
         setMisVacantes(res.data || []);
         setVacantes(vPub.data || []);
         if (s) setPrestadores(s.data || []);
         setCategorias(f?.categorias || f?.data?.categorias || []);
-        if (notifs && typeof notifs.unread_count === 'number') {
-          setUnreadCount(notifs.unread_count);
-        }
       } else {
-        const [v, f, s, notifs] = await Promise.all([
+        const [v, f, s] = await Promise.all([
           vacantesApi.list({ per_page: 8 }),
           vacantesApi.filtros().catch(() => null),
           serviciosApi.list({ per_page: 8 }).catch(() => null),
-          notifPromise,
         ]);
         setVacantes(v.data || []);
         setCategorias(f?.categorias || f?.data?.categorias || []);
         if (s) setPrestadores(s.data || []);
-        if (notifs && typeof notifs.unread_count === 'number') {
-          setUnreadCount(notifs.unread_count);
-        }
       }
     } catch {
       presentToast({ message: 'No se pudo actualizar el inicio', duration: 2200, color: 'warning' });
@@ -156,7 +151,7 @@ const Dashboard: React.FC = () => {
                 style={{ position: 'relative' }}
               >
                 <IonIcon icon={notificationsOutline} />
-                {unreadCount > 0 ? (
+                {unreadCount > 0 && (
                   <span
                     style={{
                       position: 'absolute',
@@ -178,8 +173,6 @@ const Dashboard: React.FC = () => {
                   >
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
-                ) : (
-                  <span className="cx-notif-dot" />
                 )}
               </button>
               <button
@@ -331,8 +324,8 @@ const Dashboard: React.FC = () => {
                   <IonIcon icon={peopleOutline} />
                 </div>
                 <div className="cx-cta-text">
-                  <strong>Busco personal</strong>
-                  <span>Publica vacantes y encuentra talento</span>
+                  <strong>Buscar servicios</strong>
+                  <span>Técnicos y profesionales verificados</span>
                 </div>
                 <IonIcon icon={chevronForward} className="cx-cta-arrow" />
               </button>
@@ -434,22 +427,32 @@ const Dashboard: React.FC = () => {
                         <button
                           type="button"
                           className="cx-worker-card"
-                          onClick={() => contactarPrestador(s)}
+                          onClick={() => setServicioDetalle(s)}
                         >
                           <div className="cx-worker-photo">
-                            {s.avatar_url ? (
-                              <img src={s.avatar_url} alt={s.nombre_publico} loading="lazy" />
+                            {s.avatar_url && !brokenAvatars[String(s.id)] ? (
+                              <img
+                                src={s.avatar_url}
+                                alt={s.nombre_publico}
+                                onError={() => setBrokenAvatars(prev => ({ ...prev, [String(s.id)]: true }))}
+                              />
                             ) : (
                               <div className="cx-worker-fallback">
-                                {(s.nombre_publico || s.oficio || 'T')[0]}
+                                {(s.nombre_publico || s.oficio || 'T')[0].toUpperCase()}
                               </div>
                             )}
                           </div>
                           <div className="cx-worker-body">
-                            <span className={`cx-disp-pill ${s.disponible === 1 ? 'on' : 'ready'}`}>
-                              <span className="cx-disp-dot" />
-                              Disponible
-                            </span>
+                            {Number(s.disponible) === 1 ? (
+                              <span className="cx-disp-pill on">
+                                <span className="cx-disp-dot" />
+                                Disponible ahora
+                              </span>
+                            ) : (
+                              <span className="cx-disp-pill ready">
+                                Servicio activo
+                              </span>
+                            )}
 
                             <div className="cx-worker-title-row">
                               <div className="cx-worker-name">{toUpperName(s.nombre_publico)}</div>
@@ -457,11 +460,17 @@ const Dashboard: React.FC = () => {
                             </div>
                             <div className="cx-worker-role">{toSentenceCase(s.oficio)}</div>
 
-                            <div className="cx-worker-rating">
-                              <IonIcon icon={s.verificado ? shieldCheckmark : star} className="cx-star-icon" />
-                              <strong>{s.verificado ? '4.9' : '4.8'}</strong>
-                              <span>({Number(s.contactos || 0) + 12})</span>
-                            </div>
+                            {Number(s.verificado) === 1 ? (
+                              <div className="cx-worker-rating">
+                                <IonIcon icon={shieldCheckmark} className="cx-star-icon" />
+                                <strong>Verificado</strong>
+                              </div>
+                            ) : (
+                              <div className="cx-worker-rating">
+                                <IonIcon icon={star} className="cx-star-icon" />
+                                <span>{s.precio_desde ? `Desde C$${Number(s.precio_desde).toLocaleString('es-NI')}` : 'Tarifa a convenir'}</span>
+                              </div>
+                            )}
 
                             <div className="cx-worker-meta">
                               <IonIcon icon={locationOutline} />
@@ -667,6 +676,14 @@ const Dashboard: React.FC = () => {
           )}
         </div>
       </IonContent>
+
+      {/* Sheet Modal de Detalle de Servicio antes de contactar */}
+      <ServicioDetalleModal
+        servicio={servicioDetalle}
+        isOpen={!!servicioDetalle}
+        onClose={() => setServicioDetalle(null)}
+        onContactar={contactarPrestador}
+      />
 
       {/* Sheet Modal de Chat tipo Messenger para contactar al trabajador */}
       <ChatContactModal

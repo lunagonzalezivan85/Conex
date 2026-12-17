@@ -37,6 +37,11 @@ class ServicioController extends BaseApiController
             ->where('srv_servicio.deleted_at IS NULL')
             ->where('cand_candidato.deleted_at IS NULL')
             ->where('cand_candidato.ofrece_servicios', 1)
+            // Excluir fichas sinteticas auto-creadas por postulaciones o sin oficio valido
+            ->where("LOWER(TRIM(srv_servicio.oficio)) NOT IN ('perfil profesional', 'ninguno', 'sin oficio', '')", null, false)
+            ->where("COALESCE(srv_servicio.descripcion, '') NOT LIKE 'Servicios y postulaci%'", null, false)
+            // Evitar duplicados genericos 'Servicio general' si el mismo candidato ya tiene un oficio especifico
+            ->where("NOT (LOWER(TRIM(srv_servicio.oficio)) = 'servicio general' AND EXISTS (SELECT 1 FROM srv_servicio s2 WHERE s2.candidato_id = srv_servicio.candidato_id AND s2.estado = 'activo' AND s2.deleted_at IS NULL AND LOWER(TRIM(s2.oficio)) NOT IN ('servicio general', 'perfil profesional', 'ninguno', '')))", null, false)
             // Mismo filtro antifraude del sitio publico
             ->where('(SELECT COUNT(*) FROM srv_reporte r WHERE r.servicio_id = srv_servicio.id) <', 3);
 
@@ -170,6 +175,121 @@ class ServicioController extends BaseApiController
     }
 
     /**
+     * GET /api/servicios/:id
+     * Ficha completa de un servicio/prestador (oficio, descripcion, tarifa,
+     * habilidades, experiencia laboral, sobre_mi y otros servicios activos).
+     */
+    public function show($id = null)
+    {
+        $db = \Config\Database::connect();
+        $row = $db->table('srv_servicio')
+            ->select('srv_servicio.id, srv_servicio.oficio, srv_servicio.descripcion,
+                srv_servicio.precio_desde, srv_servicio.precio_tipo,
+                srv_servicio.ciudad, srv_servicio.zona, srv_servicio.contactos, srv_servicio.destacado,
+                auth_user.nombre, auth_user.avatar,
+                cand_candidato.id AS candidato_id, cand_candidato.apellidos,
+                cand_candidato.profesion, cand_candidato.sobre_mi,
+                cand_candidato.ciudad AS cand_ciudad, cand_candidato.zona_servicio,
+                cand_candidato.disponibilidad,
+                cand_candidato.prestador_verificado,
+                cand_candidato.disponible_ahora, cand_candidato.disponible_desde,
+                cat_nivel_experiencia.nombre AS nivel_experiencia_nombre,
+                cat_nivel_experiencia.anios_minimos')
+            ->join('cand_candidato', 'cand_candidato.id = srv_servicio.candidato_id')
+            ->join('auth_user', 'auth_user.id = cand_candidato.user_id')
+            ->join('cat_nivel_experiencia', 'cat_nivel_experiencia.id = cand_candidato.nivel_experiencia_id', 'left')
+            ->where('srv_servicio.id', (int)$id)
+            ->where('srv_servicio.deleted_at IS NULL')
+            ->where('cand_candidato.deleted_at IS NULL')
+            ->get()->getRowArray();
+
+        if (!$row) {
+            return $this->fail('Servicio no encontrado', 404);
+        }
+
+        $cid = (int)$row['candidato_id'];
+
+        $habilidades = $db->table('cand_habilidad')
+            ->select('cat_habilidad.id, cat_habilidad.nombre, cand_habilidad.nivel')
+            ->join('cat_habilidad', 'cat_habilidad.id = cand_habilidad.habilidad_id')
+            ->where('cand_habilidad.candidato_id', $cid)
+            ->where('cat_habilidad.estado', 'activo')
+            ->orderBy('cat_habilidad.nombre', 'ASC')
+            ->limit(25)
+            ->get()->getResultArray();
+
+        $experiencias = $db->table('cand_experiencia')
+            ->select('cargo, empresa, fecha_inicio, fecha_fin, actual, descripcion')
+            ->where('candidato_id', $cid)
+            ->orderBy('actual', 'DESC')
+            ->orderBy('fecha_inicio', 'DESC')
+            ->limit(6)
+            ->get()->getResultArray();
+
+        $anios = 0.0;
+        foreach ($experiencias as $e) {
+            if (!empty($e['fecha_inicio'])) {
+                $ini = strtotime($e['fecha_inicio']);
+                $fin = !empty($e['fecha_fin']) ? strtotime($e['fecha_fin']) : time();
+                if ($fin > $ini) {
+                    $anios += ($fin - $ini) / (365 * 24 * 3600);
+                }
+            }
+        }
+        $aniosCalc = $anios > 0 ? (int)max(1, round($anios)) : (int)($row['anios_minimos'] ?? 0);
+        if ($aniosCalc > 0) {
+            $expLabel = $aniosCalc . ($aniosCalc === 1 ? ' año de experiencia' : ' años de experiencia');
+        } elseif (!empty($row['nivel_experiencia_nombre'])) {
+            $expLabel = $row['nivel_experiencia_nombre'];
+        } else {
+            $expLabel = 'Experiencia comprobada';
+        }
+
+        $otrosServicios = $db->table('srv_servicio')
+            ->select('id, oficio, descripcion, precio_desde, precio_tipo, ciudad, zona')
+            ->where('candidato_id', $cid)
+            ->where('id !=', (int)$row['id'])
+            ->where('estado', 'activo')
+            ->where('deleted_at IS NULL')
+            ->where("LOWER(TRIM(oficio)) NOT IN ('perfil profesional', 'ninguno', 'sin oficio', '')", null, false)
+            ->where("COALESCE(descripcion, '') NOT LIKE 'Servicios y postulaci%'", null, false)
+            ->limit(5)
+            ->get()->getResultArray();
+
+        $fresh = !empty($row['disponible_ahora'])
+            && !empty($row['disponible_desde'])
+            && strtotime($row['disponible_desde']) >= time() - 4 * 3600;
+
+        $nombrePublico = trim($row['nombre'])
+            . ($row['apellidos'] ? ' ' . strtoupper(substr($row['apellidos'], 0, 1)) . '.' : '');
+
+        return $this->ok([
+            'data' => [
+                'id'                => (int)$row['id'],
+                'oficio'            => $row['oficio'],
+                'descripcion'       => $row['descripcion'],
+                'precio_desde'      => $row['precio_desde'],
+                'precio_tipo'       => $row['precio_tipo'],
+                'ciudad'            => $row['ciudad'] ?: $row['cand_ciudad'],
+                'zona'              => $row['zona'] ?: $row['zona_servicio'],
+                'contactos'         => (int)($row['contactos'] ?? 0),
+                'nombre_publico'    => $nombrePublico,
+                'avatar_url'        => !empty($row['avatar']) ? base_url('uploads/' . $row['avatar']) : null,
+                'profesion'         => $row['profesion'],
+                'sobre_mi'          => $row['sobre_mi'],
+                'disponibilidad'    => $row['disponibilidad'],
+                'disponible'        => $fresh ? 1 : 0,
+                'verificado'        => (int)($row['prestador_verificado'] ?? 0),
+                'anios_experiencia' => $aniosCalc,
+                'experiencia_label' => $expLabel,
+                'habilidades'       => $habilidades,
+                'experiencias'      => $experiencias,
+                'otros_servicios'   => $otrosServicios,
+            ],
+        ]);
+    }
+
+    /**
      * POST /api/servicios/:id/contacto
      * Solicitud de contacto al prestador (misma logica que la web):
      * el telefono del cliente solo se revela si el prestador acepta.
@@ -258,6 +378,29 @@ class ServicioController extends BaseApiController
             ->where('id', (int)$id)
             ->set('contactos', 'contactos+1', false)
             ->update();
+
+        // Notificar al prestador sobre la nueva solicitud de servicio
+        try {
+            $candRow = $db->table('cand_candidato')
+                ->select('user_id')
+                ->where('id', (int)$servicio['candidato_id'])
+                ->get()->getRowArray();
+            if (!empty($candRow['user_id']) && $db->tableExists('not_notificacion')) {
+                $clienteNombre = trim($data['nombre']);
+                $oficioSrv = $servicio['oficio'] ?: 'tu servicio';
+                $db->table('not_notificacion')->insert([
+                    'user_id'    => (int)$candRow['user_id'],
+                    'tipo'       => 'mensaje',
+                    'titulo'     => 'Nueva solicitud de servicio',
+                    'mensaje'    => "{$clienteNombre} te ha contactado por {$oficioSrv}.",
+                    'url'        => '/app/chat?contacto_id=' . $contactoId,
+                    'leida'      => 0,
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+        } catch (\Throwable $th) {
+            // No bloquear el contacto si falla la notificacion
+        }
 
         return $this->ok([
             'message'     => 'Solicitud enviada. El prestador vera tus datos si la acepta.',

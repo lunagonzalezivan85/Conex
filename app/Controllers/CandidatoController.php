@@ -532,14 +532,22 @@ class CandidatoController extends BaseController
                 $nombre = trim($nombre);
                 if (empty($nombre)) continue;
 
-                $existing = $db->table('cat_habilidad')->where('nombre', $nombre)->get()->getRowArray();
-                if ($existing) {
-                    $habilidadId = $existing['id'];
-                } else {
+                $existing = $db->table('cat_habilidad')
+                    ->where('estado', 'activo')
+                    ->where('nombre', $nombre)
+                    ->get()->getRowArray();
+                if (!$existing) {
                     $slug = url_title($nombre, '-', true);
-                    $db->table('cat_habilidad')->insert(['nombre' => $nombre, 'slug' => $slug]);
-                    $habilidadId = $db->insertID();
+                    $existing = $db->table('cat_habilidad')
+                        ->where('estado', 'activo')
+                        ->where('slug', $slug)
+                        ->get()->getRowArray();
                 }
+                if (!$existing) {
+                    // No contaminar el catalogo global cat_habilidad con texto libre sin moderacion
+                    continue;
+                }
+                $habilidadId = $existing['id'];
 
                 $habilidadModel->insert([
                     'candidato_id' => $candidato['id'],
@@ -935,22 +943,16 @@ class CandidatoController extends BaseController
                 $nombre = trim($nombre);
                 if (empty($nombre)) continue;
 
-                $existing = $db->table('cat_habilidad')->where('nombre', $nombre)->get()->getRowArray();
+                $existing = $db->table('cat_habilidad')->where('estado', 'activo')->where('nombre', $nombre)->get()->getRowArray();
                 if (!$existing) {
                     $slug = url_title($nombre, '-', true);
-                    $existing = $db->table('cat_habilidad')->where('slug', $slug)->get()->getRowArray();
+                    $existing = $db->table('cat_habilidad')->where('estado', 'activo')->where('slug', $slug)->get()->getRowArray();
                 }
-                if ($existing) {
-                    $habilidadId = $existing['id'];
-                } else {
-                    $slug = url_title($nombre, '-', true);
-                    $db->table('cat_habilidad')->insert([
-                        'nombre' => $nombre,
-                        'slug' => $slug,
-                        'estado' => 'activo',
-                    ]);
-                    $habilidadId = $db->insertID();
+                if (!$existing) {
+                    // Solo asignar habilidades aprobadas del catalogo oficial
+                    continue;
                 }
+                $habilidadId = $existing['id'];
 
                 if (empty($habilidadId)) continue;
 
@@ -1334,17 +1336,15 @@ class CandidatoController extends BaseController
             $nombre = trim($nombre);
             if (empty($nombre)) continue;
 
-            $existing = $db->table('cat_habilidad')->where('nombre', $nombre)->get()->getRowArray();
-            if ($existing) {
-                $habilidadId = $existing['id'];
-            } else {
+            $existing = $db->table('cat_habilidad')->where('estado', 'activo')->where('nombre', $nombre)->get()->getRowArray();
+            if (!$existing) {
                 $slug = url_title($nombre, '-', true);
-                $db->table('cat_habilidad')->insert([
-                    'nombre' => $nombre,
-                    'slug' => $slug,
-                ]);
-                $habilidadId = $db->insertID();
+                $existing = $db->table('cat_habilidad')->where('estado', 'activo')->where('slug', $slug)->get()->getRowArray();
             }
+            if (!$existing) {
+                continue;
+            }
+            $habilidadId = $existing['id'];
 
             $yaExiste = $habilidadModel->where('candidato_id', $candidatoId)->where('habilidad_id', $habilidadId)->first();
             if (!$yaExiste) {

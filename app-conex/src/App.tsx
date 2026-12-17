@@ -1,15 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Redirect, Route, useLocation } from 'react-router-dom';
 import {
-  IonApp, IonIcon, IonLabel, IonRouterOutlet,
-  IonTabBar, IonTabButton, IonTabs, setupIonicReact,
+  IonApp, IonIcon, IonLabel, IonRouterOutlet, IonSpinner,
+  IonTabBar, IonTabButton, IonTabs, setupIonicReact, useIonRouter,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   briefcaseOutline, businessOutline, chatbubbleOutline, homeOutline, peopleOutline, personOutline,
 } from 'ionicons/icons';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NotificationsProvider, resolveNotifRoute } from './context/NotificationsContext';
 import Splash from './pages/Splash';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
@@ -137,10 +140,30 @@ const AppTabs: React.FC = () => {
  * Debe ser un Route directo del IonRouterOutlet (el outlet solo
  * registra sus hijos Route, no componentes envoltura).
  */
+const NotificationTapBridge: React.FC = () => {
+  const router = useIonRouter();
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    LocalNotifications.addListener('localNotificationActionPerformed', action => {
+      const rawUrl = action?.notification?.extra?.url;
+      const dest = resolveNotifRoute(rawUrl) || '/app/notificaciones';
+      router.push(dest);
+    })
+      .then(h => { handle = h; })
+      .catch(() => {});
+    return () => {
+      if (handle) handle.remove().catch(() => {});
+    };
+  }, [router]);
+  return null;
+};
+
 const AppRoutes: React.FC = () => {
   const { user, loading } = useAuth();
   return (
     <IonReactRouter>
+      <NotificationTapBridge />
       <IonRouterOutlet>
         <Route exact path="/" component={Splash} />
         <Route
@@ -153,7 +176,21 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/app"
           render={() => {
-            if (loading) return null;
+            if (loading) {
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: '100vh',
+                    background: 'var(--ion-background-color, #fff)',
+                  }}
+                >
+                  <IonSpinner name="crescent" color="primary" />
+                </div>
+              );
+            }
             return user ? <AppTabs /> : <Redirect to="/login" />;
           }}
         />
@@ -165,7 +202,9 @@ const AppRoutes: React.FC = () => {
 const App: React.FC = () => (
   <IonApp>
     <AuthProvider>
-      <AppRoutes />
+      <NotificationsProvider>
+        <AppRoutes />
+      </NotificationsProvider>
     </AuthProvider>
   </IonApp>
 );

@@ -1436,6 +1436,18 @@ class CandidatoController extends BaseApiController
                         'tipo'       => 'postulacion',
                         'titulo'     => '¡Nueva postulación recibida!',
                         'mensaje'    => "{$candNombre} se ha postulado a tu vacante '{$vacante['titulo']}'",
+                        'url'        => '/app/mis-vacantes',
+                        'leida'      => 0,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+
+                    // Confirmación al candidato en su bandeja de notificaciones
+                    $empresaNombre = $empresa['razon_social'] ?: 'la empresa';
+                    $db->table('not_notificacion')->insert([
+                        'user_id'    => (int)$userCand['id'],
+                        'tipo'       => 'postulacion',
+                        'titulo'     => 'Postulación enviada',
+                        'mensaje'    => "Te postulaste a '{$vacante['titulo']}' en {$empresaNombre}. Te avisaremos cuando la empresa revise tu perfil.",
                         'url'        => '/app/solicitudes',
                         'leida'      => 0,
                         'created_at' => date('Y-m-d H:i:s'),

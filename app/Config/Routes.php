@@ -129,6 +129,7 @@ $routes->group('api', ['filter' => ['apiAuth', 'apiRate:120,60']], function ($ro
 
     // Servicios (directorio publico de prestadores)
     $routes->get('servicios', 'Api\ServicioController::index');
+    $routes->get('servicios/(:num)', 'Api\ServicioController::show/$1');
     $routes->post('servicios/(:num)/contacto', 'Api\ServicioController::contactar/$1');
     $routes->post('vacantes/(:num)/reaccion', 'Api\VacanteController::reaccionar/$1');
     $routes->post('vacantes/(:num)/compartir', 'Api\VacanteController::compartir/$1');
