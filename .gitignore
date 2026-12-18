@@ -139,7 +139,12 @@ ux-shots/
 capturas-auditoria-app/
 /*.png
 
-# Credenciales privadas de Firebase y documentos locales de usuarios (NUNCA subir al repo)
+# Credenciales privadas de Firebase, Play Store y documentos locales (NUNCA subir al repo)
 writable/firebase-service-account.json
 *-firebase-adminsdk-*.json
 USUARIOS_CONEX.md
+playstore-release/
+*.jks
+*.keystore
+*.aab
+keystore.properties
