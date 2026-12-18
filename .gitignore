@@ -138,6 +138,7 @@ test.md
 ux-shots/
 /*.png
 
-# Credenciales privadas de Firebase (NUNCA subir al repo)
+# Credenciales privadas de Firebase y documentos locales de usuarios (NUNCA subir al repo)
 writable/firebase-service-account.json
 *-firebase-adminsdk-*.json
+USUARIOS_CONEX.md
