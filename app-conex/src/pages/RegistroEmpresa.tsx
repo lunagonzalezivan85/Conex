@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import {
   IonContent, IonPage, IonInput, IonButton, IonIcon, IonText,
-  IonSpinner, IonItem, IonToggle,
-  IonInputPasswordToggle, useIonRouter,
+  IonSpinner, IonItem, IonToggle, useIonRouter,
 } from '@ionic/react';
 import {
   businessOutline, personOutline, mailOutline, callOutline,
   lockClosedOutline, chevronBackOutline, checkmarkCircle,
   sparklesOutline, cardOutline, briefcaseOutline, searchOutline,
   imageOutline, arrowForwardOutline, locationOutline, gridOutline,
+  eyeOutline, eyeOffOutline,
 } from 'ionicons/icons';
 import { toUpperName } from '../utils/text';
 import { authApi, saveToken, ApiError } from '../services/api';
@@ -67,6 +67,7 @@ const RegistroEmpresa: React.FC = () => {
   const [terminos, setTerminos] = useState(false);
 
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exito, setExito] = useState(false);
 
@@ -479,14 +480,24 @@ const RegistroEmpresa: React.FC = () => {
               <IonItem className="auth-item" lines="none">
                 <IonIcon icon={lockClosedOutline} slot="start" />
                 <IonInput
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   placeholder="Mínimo 6 caracteres"
                   value={password}
                   onIonInput={e => setPassword(e.detail.value ?? '')}
                   required
+                />
+                <button
+                  type="button"
+                  slot="end"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  onClick={() => setShowPassword(v => !v)}
+                  style={{
+                    background: 'none', border: 'none', padding: 8, cursor: 'pointer',
+                    color: 'var(--cx-muted, #64748B)', display: 'flex', alignItems: 'center',
+                  }}
                 >
-                  <IonInputPasswordToggle slot="end" />
-                </IonInput>
+                  <IonIcon icon={showPassword ? eyeOffOutline : eyeOutline} style={{ fontSize: 20 }} />
+                </button>
               </IonItem>
 
               {/* Rubro y Ciudad */}

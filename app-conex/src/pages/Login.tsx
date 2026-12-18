@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   IonContent, IonPage, IonInput, IonButton, IonIcon,
-  IonText, IonSpinner, IonItem, IonInputPasswordToggle, useIonRouter,
+  IonText, IonSpinner, IonItem, useIonRouter,
 } from '@ionic/react';
 import {
   personOutline, lockClosedOutline, briefcaseOutline,
   businessOutline, logInOutline, chevronForwardOutline,
-  chevronBackOutline,
+  chevronBackOutline, eyeOutline, eyeOffOutline,
 } from 'ionicons/icons';
 import { useLocation } from 'react-router-dom';
 import { Keyboard } from '@capacitor/keyboard';
@@ -29,6 +29,8 @@ const Login: React.FC = () => {
   const [recSuccess, setRecSuccess] = useState('');
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showRecPass, setShowRecPass] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -327,14 +329,24 @@ const Login: React.FC = () => {
                     <IonItem className="auth-item" lines="none">
                       <IonIcon icon={lockClosedOutline} slot="start" />
                       <IonInput
-                        type="password"
+                        type={showRecPass ? 'text' : 'password'}
                         placeholder="Nueva contraseña (mín. 6 caracteres)"
                         value={recNewPass}
                         onIonInput={e => setRecNewPass(e.detail.value ?? '')}
                         required
+                      />
+                      <button
+                        type="button"
+                        slot="end"
+                        aria-label={showRecPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        onClick={() => setShowRecPass(v => !v)}
+                        style={{
+                          background: 'none', border: 'none', padding: 8, cursor: 'pointer',
+                          color: 'var(--cx-muted, #64748B)', display: 'flex', alignItems: 'center',
+                        }}
                       >
-                        <IonInputPasswordToggle slot="end" />
-                      </IonInput>
+                        <IonIcon icon={showRecPass ? eyeOffOutline : eyeOutline} style={{ fontSize: 20 }} />
+                      </button>
                     </IonItem>
 
                     <IonItem className="auth-item" lines="none">
@@ -418,15 +430,25 @@ const Login: React.FC = () => {
                   <IonItem className="auth-item" lines="none">
                     <IonIcon icon={lockClosedOutline} slot="start" />
                     <IonInput
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       placeholder="Contraseña o PIN"
                       value={password}
                       onIonInput={e => setPassword(e.detail.value ?? '')}
                       autocomplete="current-password"
                       required
+                    />
+                    <button
+                      type="button"
+                      slot="end"
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      onClick={() => setShowPassword(v => !v)}
+                      style={{
+                        background: 'none', border: 'none', padding: 8, cursor: 'pointer',
+                        color: 'var(--cx-muted, #64748B)', display: 'flex', alignItems: 'center',
+                      }}
                     >
-                      <IonInputPasswordToggle slot="end" />
-                    </IonInput>
+                      <IonIcon icon={showPassword ? eyeOffOutline : eyeOutline} style={{ fontSize: 20 }} />
+                    </button>
                   </IonItem>
 
                   {error && (

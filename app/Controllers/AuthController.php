@@ -15,6 +15,7 @@ class AuthController extends BaseController
         return view('layouts/publico', [
             'content' => view('auth/login'),
             'css' => ['auth.css'],
+            'js' => ['auth.js'],
         ]);
     }
 
@@ -283,6 +284,7 @@ class AuthController extends BaseController
         return view('layouts/publico', [
             'content' => view('auth/restaurar', ['token' => $token]),
             'css' => ['auth.css'],
+            'js' => ['auth.js'],
         ]);
     }
 
