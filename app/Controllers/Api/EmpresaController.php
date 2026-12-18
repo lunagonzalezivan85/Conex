@@ -12,6 +12,7 @@ class EmpresaController extends BaseApiController
 {
     /**
      * GET /api/empresa/perfil
+     * Devuelve usuario, datos de empresa y métricas reales de reclutamiento/plan.
      */
     public function perfil()
     {
@@ -22,7 +23,81 @@ class EmpresaController extends BaseApiController
         if (!$empresa) {
             return $this->fail('Completa primero el perfil de tu empresa', 422);
         }
-        return $this->ok(['data' => ['user' => $this->authUser(), 'empresa' => $empresa]]);
+
+        $db = \Config\Database::connect();
+        $empId = (int)$empresa['id'];
+
+        $vacActivas = $db->table('vac_vacante')
+            ->where('empresa_id', $empId)
+            ->where('estado', 'publicada')
+            ->where('deleted_at IS NULL', null, false)
+            ->countAllResults();
+
+        $vacTotales = $db->table('vac_vacante')
+            ->where('empresa_id', $empId)
+            ->where('deleted_at IS NULL', null, false)
+            ->countAllResults();
+
+        $postTotales = $db->table('post_postulacion p')
+            ->join('vac_vacante v', 'v.id = p.vacante_id')
+            ->where('v.empresa_id', $empId)
+            ->where('p.deleted_at IS NULL', null, false)
+            ->countAllResults();
+
+        $postRevisados = $db->table('post_postulacion p')
+            ->join('vac_vacante v', 'v.id = p.vacante_id')
+            ->where('v.empresa_id', $empId)
+            ->where('p.deleted_at IS NULL', null, false)
+            ->where('p.estado !=', 'enviada')
+            ->countAllResults();
+
+        $postNuevos = max(0, $postTotales - $postRevisados);
+
+        $planNombre = 'Plan Inicial';
+        $limiteVacantes = 5;
+        $diasRestantes = null;
+        if ($db->tableExists('crm_contrato')) {
+            $contrato = $db->table('crm_contrato c')
+                ->select('c.fecha_fin, c.estado, p.nombre AS plan_nombre, p.max_vacantes AS limite_vacantes')
+                ->join('crm_plan p', 'p.id = c.plan_id', 'left')
+                ->where('c.empresa_id', $empId)
+                ->where('c.estado', 'activo')
+                ->orderBy('c.id', 'DESC')
+                ->get()->getRowArray();
+            if ($contrato) {
+                if (!empty($contrato['plan_nombre'])) {
+                    $planNombre = $contrato['plan_nombre'];
+                }
+                if (!empty($contrato['limite_vacantes']) && (int)$contrato['limite_vacantes'] > 0) {
+                    $limiteVacantes = (int)$contrato['limite_vacantes'];
+                }
+                if (!empty($contrato['fecha_fin'])) {
+                    $diffSec = strtotime($contrato['fecha_fin'] . ' 23:59:59') - time();
+                    $diasRestantes = max(0, (int)ceil($diffSec / 86400));
+                }
+            }
+        }
+
+        $authU = $this->authUser();
+        $authU['email_verificado'] = !empty($authU['email_verificado_at']);
+        $authU['avatar_url'] = !empty($authU['avatar']) ? base_url('uploads/' . $authU['avatar']) : null;
+
+        return $this->ok([
+            'data' => [
+                'user'     => $authU,
+                'empresa'  => $empresa,
+                'metricas' => [
+                    'vacantes_activas'      => $vacActivas,
+                    'vacantes_totales'      => $vacTotales,
+                    'limite_vacantes'       => $limiteVacantes,
+                    'postulantes_totales'   => $postTotales,
+                    'postulantes_nuevos'    => $postNuevos,
+                    'postulantes_revisados' => $postRevisados,
+                    'plan_nombre'           => $planNombre,
+                    'dias_restantes'        => $diasRestantes,
+                ],
+            ],
+        ]);
     }
 
     /**

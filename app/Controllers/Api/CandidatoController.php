@@ -104,6 +104,7 @@ class CandidatoController extends BaseApiController
             ->get()->getResultArray();
 
         $user['avatar_url'] = !empty($user['avatar']) ? base_url('uploads/' . $user['avatar']) : null;
+        $user['email_verificado'] = !empty($user['email_verificado_at']);
 
         return $this->ok([
             'data' => [

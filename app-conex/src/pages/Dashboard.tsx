@@ -31,6 +31,16 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [vacantes, setVacantes] = useState<any[]>([]);
   const [misVacantes, setMisVacantes] = useState<any[]>([]);
+  const [empMetricas, setEmpMetricas] = useState<{
+    vacantes_activas: number;
+    vacantes_totales: number;
+    limite_vacantes: number;
+    postulantes_totales: number;
+    postulantes_nuevos: number;
+    postulantes_revisados: number;
+    plan_nombre: string;
+    dias_restantes: number | null;
+  } | null>(null);
   const [query, setQuery] = useState('');
   const [categorias, setCategorias] = useState<any[]>([]);
   const [prestadores, setPrestadores] = useState<any[]>([]);
@@ -41,16 +51,20 @@ const Dashboard: React.FC = () => {
   const load = async () => {
     try {
       if (user?.role === 'empresa') {
-        const [res, s, f, vPub] = await Promise.all([
+        const [res, s, f, vPub, empPerf] = await Promise.all([
           empresaApi.vacantes({ per_page: 5 }).catch(() => ({ data: [] })),
           serviciosApi.list({ per_page: 8 }).catch(() => null),
           vacantesApi.filtros().catch(() => null),
           vacantesApi.list({ per_page: 6 }).catch(() => ({ data: [] })),
+          empresaApi.perfil().catch(() => null),
         ]);
         setMisVacantes(res.data || []);
         setVacantes(vPub.data || []);
         if (s) setPrestadores(s.data || []);
         setCategorias(f?.categorias || f?.data?.categorias || []);
+        if (empPerf?.data?.metricas) {
+          setEmpMetricas(empPerf.data.metricas);
+        }
       } else {
         const [v, f, s] = await Promise.all([
           vacantesApi.list({ per_page: 8 }),
@@ -252,24 +266,32 @@ const Dashboard: React.FC = () => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#0FC6C2', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  🎁 Mes de Prueba Gratis (USD)
+                  {empMetricas?.plan_nombre || 'Panel Empresarial'}
                 </span>
                 <span style={{ fontSize: 12, background: 'rgba(255,255,255,0.15)', padding: '2px 8px', borderRadius: 10 }}>
-                  30 días activos
+                  {empMetricas?.dias_restantes !== null && empMetricas?.dias_restantes !== undefined
+                    ? `${empMetricas.dias_restantes} ${empMetricas.dias_restantes === 1 ? 'día restante' : 'días restantes'}`
+                    : 'Cuenta activa'}
                 </span>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
                 <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, opacity: 0.8 }}>Vacantes Creadas</div>
+                  <div style={{ fontSize: 11, opacity: 0.8 }}>Vacantes Activas</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#FB923C' }}>
-                    {misVacantes.length} / 5 <span style={{ fontSize: 11, fontWeight: 400, opacity: 0.7 }}>usadas</span>
+                    {empMetricas ? empMetricas.vacantes_activas : misVacantes.length} / {empMetricas?.limite_vacantes ?? 5}{' '}
+                    <span style={{ fontSize: 11, fontWeight: 400, opacity: 0.7 }}>activas</span>
                   </div>
                 </div>
                 <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, opacity: 0.8 }}>Candidatos a Consultar</div>
+                  <div style={{ fontSize: 11, opacity: 0.8 }}>Postulantes Recibidos</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#0FC6C2' }}>
-                    0 / 8 <span style={{ fontSize: 11, fontWeight: 400, opacity: 0.7 }}>vistos</span>
+                    {empMetricas ? empMetricas.postulantes_totales : misVacantes.reduce((acc, v) => acc + Number(v.total_postulantes || 0), 0)}{' '}
+                    <span style={{ fontSize: 11, fontWeight: 400, opacity: 0.7 }}>
+                      {empMetricas && empMetricas.postulantes_nuevos > 0
+                        ? `(${empMetricas.postulantes_nuevos} nuevos)`
+                        : 'en total'}
+                    </span>
                   </div>
                 </div>
               </div>

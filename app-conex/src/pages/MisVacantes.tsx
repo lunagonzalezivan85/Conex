@@ -22,6 +22,7 @@ import { useCxToast, useCxAlert } from '../utils/cxFeedback';
 import { toSentenceCase, toUpperName } from '../utils/text';
 import CxAutocomplete from '../components/CxAutocomplete';
 import { CxAvatar } from '../components/CxAvatar';
+import { CIUDADES_NICARAGUA } from '../utils/ciudades';
 
 const cleanPhone = (tel?: string | null) => {
   if (!tel) return '';
@@ -50,10 +51,7 @@ const MODALIDADES = [
   { v: 'hibrido', t: 'Híbrido' },
 ];
 
-const CIUDADES = [
-  'Managua', 'León', 'Granada', 'Masaya', 'Chinandega',
-  'Matagalpa', 'Estelí', 'Rivas', 'Carazo', 'Chontales',
-];
+const CIUDADES = CIUDADES_NICARAGUA;
 
 const CATEGORIAS_FALLBACK = [
   { id: 8, nombre: 'Construcción y Obra' },

@@ -19,6 +19,8 @@ import { authApi, candidatoApi, empresaApi, vacantesApi, usuarioApi, CandidatoPe
 import '../theme/app.css';
 import { toNameCase, toSentenceCase, toUpperName } from '../utils/text';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
+import CxAutocomplete from '../components/CxAutocomplete';
+import { CIUDADES_NICARAGUA } from '../utils/ciudades';
 
 type EditModalType =
   | null
@@ -393,6 +395,14 @@ const Perfil: React.FC = () => {
     e.preventDefault();
     if (srvForm.oficio.trim().length < 2) {
       presentToast({ message: 'Indica el oficio o servicio que ofreces', duration: 2200, color: 'warning' });
+      return;
+    }
+    if (!srvForm.ciudad.trim()) {
+      presentToast({ message: 'Selecciona tu ciudad en la lista', duration: 2200, color: 'warning' });
+      return;
+    }
+    if (srvForm.descripcion.trim().length < 15) {
+      presentToast({ message: 'Describe brevemente qué trabajos realizas (mín. 15 caracteres)', duration: 2600, color: 'warning' });
       return;
     }
     setSaving(true);
@@ -1104,13 +1114,6 @@ const Perfil: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            <div style={{ padding: '4px 0' }}>
-              <IonButton expand="block" className="plan-cta" routerLink="/app/planes">
-                <IonIcon icon={starOutline} slot="start" />
-                Destacar mi perfil / servicio
-              </IonButton>
-            </div>
           </div>
         ) : (
           /* Vista Perfil Empresa */
@@ -1196,13 +1199,15 @@ const Perfil: React.FC = () => {
               <label className="pf-label">Fecha de nacimiento
                 <input type="date" value={personalForm.fecha_nacimiento} onChange={e => setPersonalForm(f => ({ ...f, fecha_nacimiento: e.target.value }))} />
               </label>
-              <div className="pf-row-2">
-                <label className="pf-label">Ciudad
-                  <input type="text" placeholder="Ej: Managua" value={personalForm.ciudad} onChange={e => setPersonalForm(f => ({ ...f, ciudad: e.target.value }))} />
-                </label>
-                <label className="pf-label">Departamento / Región
-                  <input type="text" placeholder="Ej: Managua" value={personalForm.region} onChange={e => setPersonalForm(f => ({ ...f, region: e.target.value }))} />
-                </label>
+              <div className="pf-label">Ciudad
+                <CxAutocomplete
+                  value={personalForm.ciudad}
+                  onChange={v => setPersonalForm(f => ({ ...f, ciudad: String(v), region: String(v) }))}
+                  options={CIUDADES_NICARAGUA}
+                  placeholder="Seleccionar ciudad…"
+                  icon={locationOutline}
+                  strict
+                />
               </div>
               <label className="pf-label">País
                 <input type="text" placeholder="Ej: Nicaragua" value={personalForm.pais} onChange={e => setPersonalForm(f => ({ ...f, pais: e.target.value }))} />
@@ -1374,29 +1379,31 @@ const Perfil: React.FC = () => {
                 </label>
               )}
 
-              <div className="pf-row-2">
-                <label className="pf-label">Ciudad
-                  <input
-                    type="text"
-                    placeholder="Ej: Managua"
-                    value={srvForm.ciudad}
-                    onChange={e => setSrvForm(f => ({ ...f, ciudad: e.target.value }))}
-                  />
-                </label>
-                <label className="pf-label">Zona de cobertura
-                  <input
-                    type="text"
-                    placeholder="Ej: Carretera Masaya, Bolonia"
-                    value={srvForm.zona}
-                    onChange={e => setSrvForm(f => ({ ...f, zona: e.target.value }))}
-                  />
-                </label>
+              <div className="pf-label">Ciudad *
+                <CxAutocomplete
+                  value={srvForm.ciudad}
+                  onChange={v => setSrvForm(f => ({ ...f, ciudad: String(v) }))}
+                  options={CIUDADES_NICARAGUA}
+                  placeholder="Seleccionar ciudad…"
+                  icon={locationOutline}
+                  strict
+                />
               </div>
+              <label className="pf-label">Zona de cobertura (barrio o sector)
+                <input
+                  type="text"
+                  placeholder="Ej: Carretera Masaya, Bolonia"
+                  value={srvForm.zona}
+                  onChange={e => setSrvForm(f => ({ ...f, zona: e.target.value }))}
+                />
+              </label>
 
-              <label className="pf-label">Descripción de tu servicio
+              <label className="pf-label">Descripción de tu servicio *
                 <textarea
                   rows={3}
-                  placeholder="Detalla qué trabajos realizas, si cuentas con herramientas propias, garantía, etc."
+                  required
+                  minLength={15}
+                  placeholder="Detalla qué trabajos realizas, si cuentas con herramientas propias, garantía, etc. (mín. 15 caracteres)"
                   value={srvForm.descripcion}
                   onChange={e => setSrvForm(f => ({ ...f, descripcion: e.target.value }))}
                 />
@@ -1830,13 +1837,18 @@ const Perfil: React.FC = () => {
                   <input type="text" value={empForm.rubro} onChange={e => setEmpForm(f => ({ ...f, rubro: e.target.value }))} />
                 </label>
               </div>
-              <div className="pf-row-2">
-                <label className="pf-label">Teléfono
-                  <input type="tel" value={empForm.telefono} onChange={e => setEmpForm(f => ({ ...f, telefono: e.target.value }))} />
-                </label>
-                <label className="pf-label">Ciudad
-                  <input type="text" value={empForm.ciudad} onChange={e => setEmpForm(f => ({ ...f, ciudad: e.target.value }))} />
-                </label>
+              <label className="pf-label">Teléfono
+                <input type="tel" value={empForm.telefono} onChange={e => setEmpForm(f => ({ ...f, telefono: e.target.value }))} />
+              </label>
+              <div className="pf-label">Ciudad
+                <CxAutocomplete
+                  value={empForm.ciudad}
+                  onChange={v => setEmpForm(f => ({ ...f, ciudad: String(v) }))}
+                  options={CIUDADES_NICARAGUA}
+                  placeholder="Seleccionar ciudad…"
+                  icon={locationOutline}
+                  strict
+                />
               </div>
               <label className="pf-label">Dirección
                 <input type="text" value={empForm.direccion} onChange={e => setEmpForm(f => ({ ...f, direccion: e.target.value }))} />

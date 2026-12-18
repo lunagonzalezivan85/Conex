@@ -17,13 +17,13 @@ import {
 } from 'ionicons/icons';
 import { Geolocation } from '@capacitor/geolocation';
 import { CAT_STYLES, catIcon } from '../utils/categoriaIcons';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { vacantesApi, serviciosApi, empresaApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ChatContactModal } from '../components/ChatContactModal';
 import { ServicioDetalleModal } from '../components/ServicioDetalleModal';
 import { CxAvatar } from '../components/CxAvatar';
+import CxAutocomplete from '../components/CxAutocomplete';
+import { CIUDADES_NICARAGUA } from '../utils/ciudades';
 import '../theme/app.css';
 import '../theme/buscar.css';
 import { useCxToast, useCxAlert } from '../utils/cxFeedback';
@@ -99,8 +99,9 @@ const Buscar: React.FC = () => {
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   const location = useLocation();
   const mapDivRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const mapRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
+  const mapLibreRef = useRef<any>(null);
 
   const isEmpresa = user?.role === 'empresa';
 
@@ -327,139 +328,163 @@ const Buscar: React.FC = () => {
 
   useEffect(() => {
     if (vista !== 'mapa' || !mapDivRef.current) return;
-    if (!mapRef.current) {
-      try {
-        const m = new maplibregl.Map({
-          container: mapDivRef.current,
-          style: 'https://tiles.openfreemap.org/styles/liberty', // mismo estilo que la web
-          center: coords ? [coords.lng, coords.lat] : [-85.2072, 12.8654],
-          zoom: coords ? 11 : 7,
-          attributionControl: { compact: true },
-          // cooperativeGestures NO: en movil su capa captura los toques y los pines no responden
-        });
-        m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-        m.on('error', ev => {
+    let cancelled = false;
+
+    const initAndRender = async () => {
+      if (!mapLibreRef.current) {
+        try {
+          const [ml] = await Promise.all([
+            import('maplibre-gl'),
+            import('maplibre-gl/dist/maplibre-gl.css'),
+          ]);
+          mapLibreRef.current = ml.default || ml;
+        } catch (err) {
           // eslint-disable-next-line no-console
-          console.warn('mapa error:', ev?.error);
+          console.warn('mapa load error:', err);
+          if (!cancelled) setMapError('No se pudo cargar el mapa');
+          return;
+        }
+      }
+      if (cancelled || !mapDivRef.current) return;
+      const maplibregl = mapLibreRef.current;
+
+      if (!mapRef.current) {
+        try {
+          const m = new maplibregl.Map({
+            container: mapDivRef.current,
+            style: 'https://tiles.openfreemap.org/styles/liberty', // mismo estilo que la web
+            center: coords ? [coords.lng, coords.lat] : [-85.2072, 12.8654],
+            zoom: coords ? 11 : 7,
+            attributionControl: { compact: true },
+            // cooperativeGestures NO: en movil su capa captura los toques y los pines no responden
+          });
+          m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+          m.on('error', (ev: any) => {
+            // eslint-disable-next-line no-console
+            console.warn('mapa error:', ev?.error);
+            setMapError('No se pudo cargar el mapa');
+          });
+          m.on('load', () => setMapError(null));
+          mapRef.current = m;
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.warn('mapa init error:', err);
           setMapError('No se pudo cargar el mapa');
+          return;
+        }
+      }
+      const m = mapRef.current;
+      if (!m) return;
+      setTimeout(() => m.resize(), 60);
+      markersRef.current.forEach(mk => mk.remove());
+      markersRef.current = [];
+
+      const onMapClick = (e: any) => {
+        const orig = e.originalEvent;
+        if (orig && (orig.target as HTMLElement)?.closest?.('.cx-marker-wrap')) {
+          return;
+        }
+        setSelectedItem(null);
+      };
+      m.off('click', onMapClick);
+      m.on('click', onMapClick);
+
+      const pinEl = (cls: string, onSelect?: () => void) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'cx-marker-wrap';
+        const pin = document.createElement('div');
+        pin.className = cls;
+        wrap.appendChild(pin);
+
+        if (onSelect) {
+          const trigger = (e: Event) => {
+            e.stopPropagation();
+            onSelect();
+          };
+          wrap.addEventListener('click', trigger);
+          wrap.addEventListener('touchend', trigger);
+        }
+        return wrap;
+      };
+
+      // Separar pines que caen en la misma posicion (misma ciudad / mismas coords)
+      const seen: Record<string, number> = {};
+      const jitter = (pos: [number, number]): [number, number] => {
+        const key = pos.map(n => n.toFixed(4)).join(',');
+        const n = seen[key] ?? 0;
+        seen[key] = n + 1;
+        if (n === 0) return pos;
+        const ang = n * 137.5 * (Math.PI / 180); // espiral dorada
+        const r = 0.004 * Math.ceil(n / 6);
+        return [pos[0] + r * Math.cos(ang), pos[1] + r * Math.sin(ang)];
+      };
+
+      if (modo === 'servicios') {
+        servicios.forEach(s => {
+          if (s.disponible !== 1 || s.lat == null || s.lng == null) return;
+          const pos = jitter([Number(s.lng), Number(s.lat)]);
+          const popup = new maplibregl.Popup({ offset: 22, closeButton: true, closeOnClick: true })
+            .setHTML(
+              `<div class="cx-pop"><strong>${s.oficio}</strong>` +
+              `<span>${s.nombre_publico} · ${s.zona || s.ciudad || ''}</span>` +
+              `<button class="cx-pop-btn" data-sid="${s.id}">Ver detalle</button></div>`
+            );
+          popup.on('open', () => {
+            popup.getElement().querySelector('.cx-pop-btn')
+              ?.addEventListener('click', () => setServicioDetalle(s), { once: true });
+          });
+          const onSelect = () => {
+            setSelectedItem({ tipo: 'servicio', data: s });
+            m.flyTo({ center: pos, zoom: Math.max(m.getZoom(), 12), offset: [0, -70] });
+          };
+          const el = pinEl('cx-map-pin cx-map-pin-srv', onSelect);
+          const mk = new maplibregl.Marker({ element: el })
+            .setLngLat(pos).setPopup(popup).addTo(m);
+          markersRef.current.push(mk);
         });
-        m.on('load', () => setMapError(null));
-        mapRef.current = m;
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn('mapa init error:', err);
-        setMapError('No se pudo cargar el mapa');
-        return;
-      }
-    }
-    const m = mapRef.current;
-    if (!m) return;
-    setTimeout(() => m.resize(), 60);
-    markersRef.current.forEach(mk => mk.remove());
-    markersRef.current = [];
-
-    const onMapClick = (e: any) => {
-      const orig = e.originalEvent;
-      if (orig && (orig.target as HTMLElement)?.closest?.('.cx-marker-wrap')) {
-        return;
-      }
-      setSelectedItem(null);
-    };
-    m.off('click', onMapClick);
-    m.on('click', onMapClick);
-
-    const pinEl = (cls: string, onSelect?: () => void) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'cx-marker-wrap';
-      const pin = document.createElement('div');
-      pin.className = cls;
-      wrap.appendChild(pin);
-
-      if (onSelect) {
-        const trigger = (e: Event) => {
-          e.stopPropagation();
-          onSelect();
-        };
-        wrap.addEventListener('click', trigger);
-        wrap.addEventListener('touchend', trigger);
-      }
-      return wrap;
-    };
-
-    // Separar pines que caen en la misma posicion (misma ciudad / mismas coords)
-    const seen: Record<string, number> = {};
-    const jitter = (pos: [number, number]): [number, number] => {
-      const key = pos.map(n => n.toFixed(4)).join(',');
-      const n = seen[key] ?? 0;
-      seen[key] = n + 1;
-      if (n === 0) return pos;
-      const ang = n * 137.5 * (Math.PI / 180); // espiral dorada
-      const r = 0.004 * Math.ceil(n / 6);
-      return [pos[0] + r * Math.cos(ang), pos[1] + r * Math.sin(ang)];
-    };
-
-    if (modo === 'servicios') {
-      // Pines turquesa: solo prestadores 'disponibles ahora' con coords reales
-      servicios.forEach(s => {
-        if (s.disponible !== 1 || s.lat == null || s.lng == null) return;
-        const pos = jitter([Number(s.lng), Number(s.lat)]);
-        const popup = new maplibregl.Popup({ offset: 22, closeButton: true, closeOnClick: true })
-          .setHTML(
-            `<div class="cx-pop"><strong>${s.oficio}</strong>` +
-            `<span>${s.nombre_publico} · ${s.zona || s.ciudad || ''}</span>` +
-            `<button class="cx-pop-btn" data-sid="${s.id}">Contactar</button></div>`
-          );
-        popup.on('open', () => {
-          popup.getElement().querySelector('.cx-pop-btn')
-            ?.addEventListener('click', () => contactar(s), { once: true });
+        const first = servicios.find(s => s.disponible === 1 && s.lat != null && s.lng != null);
+        if (first && !coords) {
+          m.flyTo({ center: [Number(first.lng), Number(first.lat)], zoom: 11 });
+        }
+      } else {
+        vacantes.forEach(v => {
+          const pos0 = vGeo(v);
+          if (!pos0) return;
+          const pos = jitter(pos0);
+          const popup = new maplibregl.Popup({ offset: 22, closeButton: true, closeOnClick: true })
+            .setHTML(
+              `<div class="cx-pop"><strong>${v.titulo}</strong><span>${v.empresa_nombre || ''}</span>` +
+              `<button class="cx-pop-btn" data-slug="${v.slug}">Ver vacante</button></div>`
+            );
+          popup.on('open', () => {
+            popup.getElement().querySelector('.cx-pop-btn')
+              ?.addEventListener('click', () => router.push(`/app/vacante/${v.slug}`), { once: true });
+          });
+          const onSelect = () => {
+            setSelectedItem({ tipo: 'vacante', data: v });
+            m.flyTo({ center: pos, zoom: Math.max(m.getZoom(), 12), offset: [0, -70] });
+          };
+          const el = pinEl('cx-map-pin', onSelect);
+          const mk = new maplibregl.Marker({ element: el })
+            .setLngLat(pos).setPopup(popup).addTo(m);
+          markersRef.current.push(mk);
         });
-        const onSelect = () => {
-          setSelectedItem({ tipo: 'servicio', data: s });
-          m.flyTo({ center: pos, zoom: Math.max(m.getZoom(), 12), offset: [0, -70] });
-        };
-        const el = pinEl('cx-map-pin cx-map-pin-srv', onSelect);
+      }
+      if (coords) {
+        const el = pinEl('cx-map-pin cx-map-pin-me');
         const mk = new maplibregl.Marker({ element: el })
-          .setLngLat(pos).setPopup(popup).addTo(m);
+          .setLngLat([coords.lng, coords.lat])
+          .setPopup(new maplibregl.Popup({ offset: 22, closeButton: true }).setHTML('<div class="cx-pop"><strong>Tu ubicación</strong></div>'))
+          .addTo(m);
         markersRef.current.push(mk);
-      });
-      // Centrar en el primer prestador disponible si no hay ubicacion propia
-      const first = servicios.find(s => s.disponible === 1 && s.lat != null && s.lng != null);
-      if (first && !coords) {
-        m.flyTo({ center: [Number(first.lng), Number(first.lat)], zoom: 11 });
+        if (m.getZoom() < 10) m.flyTo({ center: [coords.lng, coords.lat], zoom: 11 });
       }
-    } else {
-      vacantes.forEach(v => {
-        const pos0 = vGeo(v);
-        if (!pos0) return;
-        const pos = jitter(pos0);
-        const popup = new maplibregl.Popup({ offset: 22, closeButton: true, closeOnClick: true })
-          .setHTML(
-            `<div class="cx-pop"><strong>${v.titulo}</strong><span>${v.empresa_nombre || ''}</span>` +
-            `<button class="cx-pop-btn" data-slug="${v.slug}">Ver vacante</button></div>`
-          );
-        popup.on('open', () => {
-          popup.getElement().querySelector('.cx-pop-btn')
-            ?.addEventListener('click', () => router.push(`/app/vacante/${v.slug}`), { once: true });
-        });
-        const onSelect = () => {
-          setSelectedItem({ tipo: 'vacante', data: v });
-          m.flyTo({ center: pos, zoom: Math.max(m.getZoom(), 12), offset: [0, -70] });
-        };
-        const el = pinEl('cx-map-pin', onSelect);
-        const mk = new maplibregl.Marker({ element: el })
-          .setLngLat(pos).setPopup(popup).addTo(m);
-        markersRef.current.push(mk);
-      });
-    }
-    if (coords) {
-      const el = pinEl('cx-map-pin cx-map-pin-me');
-      const mk = new maplibregl.Marker({ element: el })
-        .setLngLat([coords.lng, coords.lat])
-        .setPopup(new maplibregl.Popup({ offset: 22, closeButton: true }).setHTML('<div class="cx-pop"><strong>Tu ubicación</strong></div>'))
-        .addTo(m);
-      markersRef.current.push(mk);
-      if (m.getZoom() < 10) m.flyTo({ center: [coords.lng, coords.lat], zoom: 11 });
-    }
+    };
+
+    initAndRender();
+    return () => {
+      cancelled = true;
+    };
   }, [vista, vacantes, servicios, coords, modo, router]);
 
   useEffect(() => {
@@ -1050,13 +1075,14 @@ const Buscar: React.FC = () => {
                 />
               </div>
             )}
-            <div className="fm-field">
-              <IonIcon icon={locationOutline} />
-              <input
-                type="text"
-                placeholder="Ciudad (ej: Managua)"
+            <div style={{ marginTop: 10 }}>
+              <CxAutocomplete
                 value={filtros.ciudad}
-                onChange={e => setFiltros(f => ({ ...f, ciudad: e.target.value }))}
+                onChange={v => setFiltros(f => ({ ...f, ciudad: String(v) }))}
+                options={CIUDADES_NICARAGUA}
+                placeholder="Seleccionar ciudad…"
+                icon={locationOutline}
+                strict
               />
             </div>
           </section>

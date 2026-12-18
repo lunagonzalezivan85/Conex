@@ -13,6 +13,7 @@ import {
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NotificationsProvider, resolveNotifRoute } from './context/NotificationsContext';
+
 import Splash from './pages/Splash';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
@@ -23,7 +24,6 @@ import Perfil from './pages/Perfil';
 import Buscar from './pages/Buscar';
 import Categorias from './pages/Categorias';
 import VacanteDetalle from './pages/VacanteDetalle';
-import Planes from './pages/Planes';
 import Solicitudes from './pages/Solicitudes';
 import ChatMessenger from './pages/ChatMessenger';
 import Notificaciones from './pages/Notificaciones';
@@ -36,8 +36,23 @@ import '@ionic/react/css/padding.css';
 import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
 import './theme/variables.css';
+import './theme/app.css';
 
 setupIonicReact();
+
+const PageFallback: React.FC = () => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100vh',
+      background: 'var(--ion-background-color, #fff)',
+    }}
+  >
+    <IonSpinner name="crescent" color="primary" />
+  </div>
+);
 
 /**
  * Tabs principales de la app (adaptativos según rol Empresa o Candidato).
@@ -64,7 +79,8 @@ const AppTabs: React.FC = () => {
         <Route exact path="/app/categorias" component={Categorias} />
         <Route exact path="/app/vacante/:slug" component={VacanteDetalle} />
         <Route exact path="/app/perfil" component={Perfil} />
-        <Route exact path="/app/planes" component={Planes} />
+        {/* Planes oculto en v1.0 para cumplimiento de Play Store */}
+        <Route exact path="/app/planes" render={() => <Redirect to="/app/perfil" />} />
         <Route exact path="/app" render={() => <Redirect to="/app/dashboard" />} />
       </IonRouterOutlet>
 
@@ -135,11 +151,6 @@ const AppTabs: React.FC = () => {
   );
 };
 
-/**
- * Guard inline: solo deja entrar a /app si hay sesion valida.
- * Debe ser un Route directo del IonRouterOutlet (el outlet solo
- * registra sus hijos Route, no componentes envoltura).
- */
 const NotificationTapBridge: React.FC = () => {
   const router = useIonRouter();
   useEffect(() => {
@@ -176,21 +187,7 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/app"
           render={() => {
-            if (loading) {
-              return (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: '100vh',
-                    background: 'var(--ion-background-color, #fff)',
-                  }}
-                >
-                  <IonSpinner name="crescent" color="primary" />
-                </div>
-              );
-            }
+            if (loading) return <PageFallback />;
             return user ? <AppTabs /> : <Redirect to="/login" />;
           }}
         />
