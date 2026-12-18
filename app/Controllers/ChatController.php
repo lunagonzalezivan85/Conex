@@ -133,7 +133,7 @@ class ChatController extends BaseController
 
         $mensajes = $db->table('srv_contacto_mensaje')
             ->where('contacto_id', (int)$id)
-            ->orderBy('created_at', 'ASC')
+            ->orderBy('id', 'ASC')
             ->get()->getResultArray();
 
         // Nombre de la contraparte
@@ -165,6 +165,49 @@ class ChatController extends BaseController
             'activeSection'   => 'mensajes',
             'css'             => ['chat.css'],
         ]);
+    }
+
+    /** GET /chat/{id}/mensajes — polling JSON en tiempo real para el hilo web */
+    public function mensajesJson($id)
+    {
+        $user = $this->user();
+        if (!$user) {
+            return $this->response->setStatusCode(401)->setJSON(['error' => 'No autenticado']);
+        }
+        $ctx = $this->contexto((int)$id, $user);
+        if (!$ctx) {
+            return $this->response->setStatusCode(404)->setJSON(['error' => 'Conversacion no encontrada']);
+        }
+
+        $afterId = max(0, (int)($this->request->getGet('after_id') ?? 0));
+        $db = \Config\Database::connect();
+        $q = $db->table('srv_contacto_mensaje')
+            ->where('contacto_id', (int)$id)
+            ->orderBy('id', 'ASC');
+        if ($afterId > 0) {
+            $q->where('id >', $afterId);
+        }
+        $rows = $q->get()->getResultArray();
+
+        $out = [];
+        foreach ($rows as $m) {
+            $out[] = [
+                'id'               => (int)$m['id'],
+                'emisor_tipo'      => (string)$m['emisor_tipo'],
+                'emisor_nombre'    => cxNombre((string)($m['emisor_nombre'] ?? '')),
+                'mensaje'          => (string)$m['mensaje'],
+                'precio_propuesto' => $m['precio_propuesto'] !== null && $m['precio_propuesto'] !== '' ? (float)$m['precio_propuesto'] : null,
+                'hora'             => date('d/m H:i', strtotime((string)$m['created_at'])),
+            ];
+        }
+
+        return $this->response
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+            ->setJSON([
+                'estado'   => (string)($ctx['contacto']['estado'] ?? ''),
+                'lado'     => $ctx['lado'],
+                'mensajes' => $out,
+            ]);
     }
 
     /** POST /chat/{id}/mensaje — enviar mensaje en el hilo */

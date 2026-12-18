@@ -36,11 +36,13 @@ $miTipo     = $lado; // 'cliente' o 'prestador'
         </div>
 
         <div class="chat-hilo-msgs" id="chatMsgs">
+            <?php $lastMsgId = 0; ?>
             <?php foreach ($mensajes as $m): ?>
+                <?php $lastMsgId = max($lastMsgId, (int)($m['id'] ?? 0)); ?>
                 <?php if ($m['emisor_tipo'] === 'sistema'): ?>
-                    <div class="chat-msg chat-msg-sis"><?= esc($m['mensaje']) ?></div>
+                    <div class="chat-msg chat-msg-sis" data-msg-id="<?= (int)$m['id'] ?>"><?= esc($m['mensaje']) ?></div>
                 <?php else: ?>
-                    <div class="chat-msg <?= $m['emisor_tipo'] === $miTipo ? 'chat-msg-me' : 'chat-msg-otro' ?>">
+                    <div class="chat-msg <?= $m['emisor_tipo'] === $miTipo ? 'chat-msg-me' : 'chat-msg-otro' ?>" data-msg-id="<?= (int)$m['id'] ?>">
                         <span class="chat-msg-autor"><?= esc(cxNombre($m['emisor_nombre'])) ?></span>
                         <p class="chat-msg-texto"><?= nl2br(esc($m['mensaje'])) ?></p>
                         <?php if (!empty($m['precio_propuesto'])): ?>
@@ -79,7 +81,79 @@ $miTipo     = $lado; // 'cliente' o 'prestador'
 </div>
 <script>
 (function () {
-    var el = document.getElementById('chatMsgs');
-    if (el) { el.scrollTop = el.scrollHeight; }
+    var box = document.getElementById('chatMsgs');
+    if (box) { box.scrollTop = box.scrollHeight; }
+
+    var contactoId = <?= (int)$contacto['id'] ?>;
+    var miTipo = <?= json_encode($miTipo) ?>;
+    var estadoActual = <?= json_encode((string)($contacto['estado'] ?? '')) ?>;
+    var lastId = <?= (int)$lastMsgId ?>;
+    var pollUrl = <?= json_encode(base_url('chat/' . (int)$contacto['id'] . '/mensajes')) ?>;
+    var polling = false;
+
+    function escHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function appendMsg(m) {
+        if (!box) return;
+        if (box.querySelector('[data-msg-id="' + m.id + '"]')) return;
+        var div = document.createElement('div');
+        div.setAttribute('data-msg-id', String(m.id));
+        if (m.emisor_tipo === 'sistema') {
+            div.className = 'chat-msg chat-msg-sis';
+            div.textContent = m.mensaje || '';
+        } else {
+            div.className = 'chat-msg ' + (m.emisor_tipo === miTipo ? 'chat-msg-me' : 'chat-msg-otro');
+            var html = '<span class="chat-msg-autor">' + escHtml(m.emisor_nombre) + '</span>'
+                + '<p class="chat-msg-texto">' + escHtml(m.mensaje).replace(/\r?\n/g, '<br>') + '</p>';
+            if (m.precio_propuesto) {
+                html += '<span class="chat-msg-precio">Precio propuesto: C$ ' + Math.round(Number(m.precio_propuesto)).toLocaleString('es-NI') + '</span>';
+            }
+            html += '<span class="chat-msg-hora">' + escHtml(m.hora) + '</span>';
+            div.innerHTML = html;
+        }
+        box.appendChild(div);
+    }
+
+    async function syncChat() {
+        if (polling || document.hidden || !box) return;
+        polling = true;
+        try {
+            var res = await fetch(pollUrl + '?after_id=' + lastId + '&_=' + Date.now(), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) return;
+            var data = await res.json();
+            if (data && Array.isArray(data.mensajes) && data.mensajes.length > 0) {
+                var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 140;
+                data.mensajes.forEach(function (m) {
+                    appendMsg(m);
+                    if (Number(m.id) > lastId) lastId = Number(m.id);
+                });
+                if (nearBottom) { box.scrollTop = box.scrollHeight; }
+            }
+            if (data && data.estado && data.estado !== estadoActual && (data.estado === 'finalizado' || data.estado === 'rechazado')) {
+                window.location.reload();
+            }
+        } catch (e) {
+            // ignorar corte temporal de red
+        } finally {
+            polling = false;
+        }
+    }
+
+    if (estadoActual !== 'finalizado' && estadoActual !== 'rechazado') {
+        setInterval(syncChat, 3000);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) syncChat();
+        });
+    }
 })();
 </script>

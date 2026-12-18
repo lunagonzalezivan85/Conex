@@ -69,6 +69,7 @@ $routes->post('/candidato/solicitudes/(:num)', 'CandidatoController::responderSo
 $routes->post('/candidato/postularse/(:num)', 'CandidatoController::postularse/$1');
 // Mensajeria interna web (paridad con la app: srv_contacto + srv_contacto_mensaje)
 $routes->get('/chat/(:num)', 'ChatController::ver/$1');
+$routes->get('/chat/(:num)/mensajes', 'ChatController::mensajesJson/$1');
 $routes->post('/chat/(:num)/mensaje', 'ChatController::enviar/$1');
 $routes->post('/chat/(:num)/finalizar', 'ChatController::finalizar/$1');
 $routes->get('/empresa/chat', 'ChatController::index');
