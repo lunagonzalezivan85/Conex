@@ -136,6 +136,7 @@ test.md
 # Artefactos de verificacion UX (Playwright)
 .playwright-mcp/
 ux-shots/
+capturas-auditoria-app/
 /*.png
 
 # Credenciales privadas de Firebase y documentos locales de usuarios (NUNCA subir al repo)
