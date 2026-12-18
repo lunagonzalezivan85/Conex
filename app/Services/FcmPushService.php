@@ -225,6 +225,28 @@ class FcmPushService
 
     private function loadCredentials(): ?array
     {
+        // 1. Prioridad: configuración segura en BD (cfg_configuracion.fcm_service_account_json)
+        try {
+            if (class_exists(\Config\Database::class)) {
+                $db = \Config\Database::connect();
+                if ($db->tableExists('cfg_configuracion')) {
+                    $row = $db->table('cfg_configuracion')
+                        ->select('valor')
+                        ->where('clave', 'fcm_service_account_json')
+                        ->get()->getRowArray();
+                    if (!empty($row['valor'])) {
+                        $json = json_decode((string)$row['valor'], true);
+                        if (is_array($json) && !empty($json['private_key']) && !empty($json['client_email']) && !empty($json['project_id'])) {
+                            return $json;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // fallback a archivo local
+        }
+
+        // 2. Fallback: archivo local fuera de webroot / env FIREBASE_CREDENTIALS
         $candidates = array_filter([
             getenv('FIREBASE_CREDENTIALS') ?: null,
             rtrim(WRITEPATH, '/\\') . DIRECTORY_SEPARATOR . 'firebase-service-account.json',
