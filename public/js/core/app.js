@@ -1,4 +1,25 @@
 document.addEventListener('DOMContentLoaded', function() {
+    // Password show/hide toggle global (con guard para evitar doble enlace con auth.js)
+    document.querySelectorAll('.password-toggle').forEach(function(btn) {
+        if (btn.dataset.pwBound) return;
+        btn.dataset.pwBound = '1';
+        btn.addEventListener('click', function() {
+            var input = this.parentElement ? this.parentElement.querySelector('input') : null;
+            if (!input) return;
+            var eyeOpen = this.querySelector('.eye-open');
+            var eyeClosed = this.querySelector('.eye-closed');
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (eyeOpen) eyeOpen.classList.add('hidden');
+                if (eyeClosed) eyeClosed.classList.remove('hidden');
+            } else {
+                input.type = 'password';
+                if (eyeOpen) eyeOpen.classList.remove('hidden');
+                if (eyeClosed) eyeClosed.classList.add('hidden');
+            }
+        });
+    });
+
     // Navbar scroll effect
     const header = document.querySelector('.header');
     if (header) {

@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Password show/hide toggle
     document.querySelectorAll('.password-toggle').forEach(btn => {
+        if (btn.dataset.pwBound) return;
+        btn.dataset.pwBound = '1';
         btn.addEventListener('click', function() {
             const input = this.parentElement.querySelector('input');
             const eyeOpen = this.querySelector('.eye-open');
