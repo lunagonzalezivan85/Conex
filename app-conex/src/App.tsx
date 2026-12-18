@@ -7,6 +7,7 @@ import {
 import { IonReactRouter } from '@ionic/react-router';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import {
   briefcaseOutline, businessOutline, chatbubbleOutline, homeOutline, peopleOutline, personOutline,
 } from 'ionicons/icons';
@@ -155,16 +156,28 @@ const NotificationTapBridge: React.FC = () => {
   const router = useIonRouter();
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    let handle: { remove: () => Promise<void> } | null = null;
+    let localHandle: { remove: () => Promise<void> } | null = null;
+    let pushHandle: { remove: () => Promise<void> } | null = null;
+
     LocalNotifications.addListener('localNotificationActionPerformed', action => {
       const rawUrl = action?.notification?.extra?.url;
       const dest = resolveNotifRoute(rawUrl) || '/app/notificaciones';
       router.push(dest);
     })
-      .then(h => { handle = h; })
+      .then(h => { localHandle = h; })
       .catch(() => {});
+
+    PushNotifications.addListener('pushNotificationActionPerformed', action => {
+      const rawUrl = action?.notification?.data?.url;
+      const dest = resolveNotifRoute(rawUrl) || '/app/notificaciones';
+      router.push(dest);
+    })
+      .then(h => { pushHandle = h; })
+      .catch(() => {});
+
     return () => {
-      if (handle) handle.remove().catch(() => {});
+      if (localHandle) localHandle.remove().catch(() => {});
+      if (pushHandle) pushHandle.remove().catch(() => {});
     };
   }, [router]);
   return null;

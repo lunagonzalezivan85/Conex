@@ -385,18 +385,16 @@ class ServicioController extends BaseApiController
                 ->select('user_id')
                 ->where('id', (int)$servicio['candidato_id'])
                 ->get()->getRowArray();
-            if (!empty($candRow['user_id']) && $db->tableExists('not_notificacion')) {
+            if (!empty($candRow['user_id'])) {
                 $clienteNombre = trim($data['nombre']);
                 $oficioSrv = $servicio['oficio'] ?: 'tu servicio';
-                $db->table('not_notificacion')->insert([
-                    'user_id'    => (int)$candRow['user_id'],
-                    'tipo'       => 'mensaje',
-                    'titulo'     => 'Nueva solicitud de servicio',
-                    'mensaje'    => "{$clienteNombre} te ha contactado por {$oficioSrv}.",
-                    'url'        => '/app/chat?contacto_id=' . $contactoId,
-                    'leida'      => 0,
-                    'created_at' => date('Y-m-d H:i:s'),
-                ]);
+                cxNotificar(
+                    (int)$candRow['user_id'],
+                    'mensaje',
+                    'Nueva solicitud de servicio',
+                    "{$clienteNombre} te ha contactado por {$oficioSrv}.",
+                    '/app/chat?contacto_id=' . $contactoId
+                );
             }
         } catch (\Throwable $th) {
             // No bloquear el contacto si falla la notificacion

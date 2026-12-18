@@ -995,15 +995,13 @@ class CandidatoController extends BaseApiController
                     }
                     if ($destinatarioUserId && $destinatarioUserId !== (int)$user['id']) {
                         $senderName = trim(($user['nombre'] ?? '') . ' ' . ($user['apellido'] ?? '')) ?: 'Un usuario';
-                        $db->table('not_notificacion')->insert([
-                            'user_id'    => $destinatarioUserId,
-                            'tipo'       => 'mensaje',
-                            'titulo'     => "Nuevo mensaje de {$senderName}",
-                            'mensaje'    => mb_substr($mensajeTexto, 0, 150),
-                            'url'        => '/app/solicitudes',
-                            'leida'      => 0,
-                            'created_at' => date('Y-m-d H:i:s'),
-                        ]);
+                        cxNotificar(
+                            (int)$destinatarioUserId,
+                            'mensaje',
+                            "Nuevo mensaje de {$senderName}",
+                            mb_substr($mensajeTexto, 0, 150),
+                            '/app/chat?contacto_id=' . (int)$id
+                        );
                     }
                 }
             } catch (\Throwable $th) {
@@ -1431,29 +1429,23 @@ class CandidatoController extends BaseApiController
                     }
                 }
 
-                if ($db->tableExists('not_notificacion')) {
-                    $db->table('not_notificacion')->insert([
-                        'user_id'    => (int)$empresa['user_id'],
-                        'tipo'       => 'postulacion',
-                        'titulo'     => '¡Nueva postulación recibida!',
-                        'mensaje'    => "{$candNombre} se ha postulado a tu vacante '{$vacante['titulo']}'",
-                        'url'        => '/app/mis-vacantes',
-                        'leida'      => 0,
-                        'created_at' => date('Y-m-d H:i:s'),
-                    ]);
+                cxNotificar(
+                    (int)$empresa['user_id'],
+                    'postulacion',
+                    '¡Nueva postulación recibida!',
+                    "{$candNombre} se ha postulado a tu vacante '{$vacante['titulo']}'",
+                    '/app/mis-vacantes'
+                );
 
-                    // Confirmación al candidato en su bandeja de notificaciones
-                    $empresaNombre = $empresa['razon_social'] ?: 'la empresa';
-                    $db->table('not_notificacion')->insert([
-                        'user_id'    => (int)$userCand['id'],
-                        'tipo'       => 'postulacion',
-                        'titulo'     => 'Postulación enviada',
-                        'mensaje'    => "Te postulaste a '{$vacante['titulo']}' en {$empresaNombre}. Te avisaremos cuando la empresa revise tu perfil.",
-                        'url'        => '/app/solicitudes',
-                        'leida'      => 0,
-                        'created_at' => date('Y-m-d H:i:s'),
-                    ]);
-                }
+                // Confirmación al candidato en su bandeja de notificaciones
+                $empresaNombre = $empresa['razon_social'] ?: 'la empresa';
+                cxNotificar(
+                    (int)$userCand['id'],
+                    'postulacion',
+                    'Postulación enviada',
+                    "Te postulaste a '{$vacante['titulo']}' en {$empresaNombre}. Te avisaremos cuando la empresa revise tu perfil.",
+                    '/app/solicitudes'
+                );
             }
         } catch (\Throwable $th) {
             // No romper el flujo si falla la notificación o sincronización de chat
@@ -1600,18 +1592,14 @@ class CandidatoController extends BaseApiController
             }
         }
 
-        // 3. Notificar a la empresa
-        if ($db->tableExists('not_notificacion')) {
-            $db->table('not_notificacion')->insert([
-                'user_id'    => (int)$empresa['user_id'],
-                'tipo'       => 'mensaje',
-                'titulo'     => "Nuevo mensaje de {$candNombre}",
-                'mensaje'    => mb_substr($initMsg, 0, 150),
-                'url'        => '/app/chat?contacto_id=' . $contactoId,
-                'leida'      => 0,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
-        }
+        // 3. Notificar a la empresa (con Push FCM)
+        cxNotificar(
+            (int)$empresa['user_id'],
+            'mensaje',
+            "Nuevo mensaje de {$candNombre}",
+            mb_substr($initMsg, 0, 150),
+            '/app/chat?contacto_id=' . $contactoId
+        );
 
         return $this->ok([
             'contacto_id' => $contactoId,

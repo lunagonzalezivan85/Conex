@@ -204,9 +204,12 @@ class AccountPurgeService
             }
         }
 
-        // 5. Limpiar notificaciones
+        // 5. Limpiar notificaciones y tokens push
         if ($db->tableExists('not_notificacion')) {
             $db->table('not_notificacion')->where('user_id', $userId)->delete();
+        }
+        if ($db->tableExists('auth_device_token')) {
+            $db->table('auth_device_token')->where('user_id', $userId)->delete();
         }
 
         // 6. Anonimizar y dar de baja en auth_user

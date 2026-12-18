@@ -185,9 +185,12 @@ $routes->group('api', ['filter' => ['apiAuth', 'apiRate:120,60']], function ($ro
     $routes->post('empresa/postulaciones/(:num)/estado', 'Api\EmpresaController::cambiarEstadoPostulacion/$1');
     $routes->post('empresa/iniciar-chat-postulante', 'Api\EmpresaController::iniciarChatPostulante');
 
-    // Notificaciones
+    // Notificaciones y Push FCM
     $routes->get('notificaciones', 'Api\AuthController::notificaciones');
     $routes->post('notificaciones/leer', 'Api\AuthController::leerNotificaciones');
+    $routes->post('notificaciones/device-token', 'Api\AuthController::registrarDeviceToken');
+    $routes->delete('notificaciones/device-token', 'Api\AuthController::eliminarDeviceToken');
+    $routes->post('notificaciones/device-token/eliminar', 'Api\AuthController::eliminarDeviceToken');
 });
 
 // Panel admin

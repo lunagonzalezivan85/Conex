@@ -38,7 +38,7 @@ if (! function_exists('cxNombre')) {
 }
 
 /**
- * Inserta una notificacion para un usuario (si la tabla existe).
+ * Inserta una notificacion para un usuario (si la tabla existe) y dispara Push FCM instantáneo.
  * Paridad web con la API: el panel web y la app leen la misma not_notificacion.
  */
 if (! function_exists('cxNotificar')) {
@@ -60,6 +60,15 @@ if (! function_exists('cxNotificar')) {
             'leida'      => 0,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
+
+        // Enviar Push instantáneo vía Firebase Cloud Messaging (HTTP v1) si está configurado
+        try {
+            if (class_exists(\App\Services\FcmPushService::class)) {
+                (new \App\Services\FcmPushService())->sendToUser($userId, $titulo, $mensaje, $url, $tipo);
+            }
+        } catch (\Throwable $e) {
+            // Nunca interrumpir el flujo principal si falla el push
+        }
     }
 }
 

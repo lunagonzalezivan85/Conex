@@ -908,4 +908,81 @@ class AuthController extends BaseApiController
         return $this->ok(['ok' => true]);
     }
 
+    /**
+     * POST /api/notificaciones/device-token
+     * Registra o actualiza el token FCM del dispositivo del usuario autenticado.
+     */
+    public function registrarDeviceToken()
+    {
+        $user = $this->authUser();
+        if (!$user) {
+            return $this->fail('Token requerido', 401);
+        }
+
+        $data = $this->body();
+        $token = trim((string)($data['token'] ?? ''));
+        $platform = strtolower(trim((string)($data['platform'] ?? 'android')));
+        if (!in_array($platform, ['android', 'ios', 'web'], true)) {
+            $platform = 'android';
+        }
+        $deviceName = mb_substr(trim((string)($data['device_name'] ?? '')), 0, 120);
+
+        if (strlen($token) < 20) {
+            return $this->fail('Token FCM inválido', 422);
+        }
+
+        $db = \Config\Database::connect();
+        if (!$db->tableExists('auth_device_token')) {
+            return $this->ok(['ok' => false, 'reason' => 'table_missing']);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $existing = $db->table('auth_device_token')->where('token', $token)->get()->getRowArray();
+        if ($existing) {
+            $db->table('auth_device_token')->where('id', (int)$existing['id'])->update([
+                'user_id'     => (int)$user['id'],
+                'platform'    => $platform,
+                'device_name' => $deviceName ?: ($existing['device_name'] ?? null),
+                'updated_at'  => $now,
+            ]);
+        } else {
+            $db->table('auth_device_token')->insert([
+                'user_id'     => (int)$user['id'],
+                'token'       => $token,
+                'platform'    => $platform,
+                'device_name' => $deviceName ?: null,
+                'created_at'  => $now,
+                'updated_at'  => $now,
+            ]);
+        }
+
+        return $this->ok(['ok' => true]);
+    }
+
+    /**
+     * DELETE/POST /api/notificaciones/device-token
+     * Desvincula el token FCM del dispositivo al cerrar sesión.
+     */
+    public function eliminarDeviceToken()
+    {
+        $user = $this->authUser();
+        if (!$user) {
+            return $this->fail('Token requerido', 401);
+        }
+
+        $data = $this->body();
+        $token = trim((string)($data['token'] ?? ''));
+
+        $db = \Config\Database::connect();
+        if ($db->tableExists('auth_device_token')) {
+            $q = $db->table('auth_device_token')->where('user_id', (int)$user['id']);
+            if ($token !== '') {
+                $q->where('token', $token);
+            }
+            $q->delete();
+        }
+
+        return $this->ok(['ok' => true]);
+    }
+
 }

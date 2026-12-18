@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, ApiUser, authApi, clearToken, getToken, saveToken } from '../services/api';
+import { api, ApiUser, authApi, clearToken, getToken, notificacionesApi, saveToken } from '../services/api';
 
 interface AuthState {
   user: ApiUser | null;
@@ -60,6 +60,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     try {
+      const fcmToken = localStorage.getItem('conex_fcm_token') || '';
+      if (fcmToken) {
+        await notificacionesApi.eliminarDeviceToken(fcmToken).catch(() => {});
+        localStorage.removeItem('conex_fcm_token');
+      }
       await authApi.logout();
     } catch {
       // si falla el revoke igual limpiamos local

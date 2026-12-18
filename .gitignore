@@ -137,3 +137,7 @@ test.md
 .playwright-mcp/
 ux-shots/
 /*.png
+
+# Credenciales privadas de Firebase (NUNCA subir al repo)
+writable/firebase-service-account.json
+*-firebase-adminsdk-*.json

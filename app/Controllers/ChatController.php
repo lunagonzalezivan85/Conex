@@ -223,17 +223,15 @@ class ChatController extends BaseController
                 ->where('id', (int)$contacto['servicio_candidato_id'])->get()->getRowArray();
             $destino = $row['user_id'] ?? null;
         }
-        if ($destino && $destino !== (int)$user['id'] && $db->tableExists('not_notificacion')) {
+        if ($destino && $destino !== (int)$user['id']) {
             $nombre = trim($user['nombre'] . ' ' . $user['apellido']) ?: 'Un usuario';
-            $db->table('not_notificacion')->insert([
-                'user_id'    => $destino,
-                'tipo'       => 'mensaje',
-                'titulo'     => "Nuevo mensaje de {$nombre}",
-                'mensaje'    => mb_substr($mensaje, 0, 150),
-                'url'        => '/app/solicitudes',
-                'leida'      => 0,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
+            cxNotificar(
+                (int)$destino,
+                'mensaje',
+                "Nuevo mensaje de {$nombre}",
+                mb_substr($mensaje, 0, 150),
+                '/app/chat?contacto_id=' . (int)$id
+            );
         }
 
         return redirect()->to('chat/' . (int)$id);
@@ -359,17 +357,13 @@ class ChatController extends BaseController
             'created_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        if ($db->tableExists('not_notificacion')) {
-            $db->table('not_notificacion')->insert([
-                'user_id'    => (int)$candUser['id'],
-                'tipo'       => 'mensaje',
-                'titulo'     => 'Mensaje de empresa',
-                'mensaje'    => "{$empresa['razon_social']} te ha enviado un mensaje de contacto",
-                'url'        => '/app/solicitudes',
-                'leida'      => 0,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
-        }
+        cxNotificar(
+            (int)$candUser['id'],
+            'mensaje',
+            'Mensaje de empresa',
+            "{$empresa['razon_social']} te ha enviado un mensaje de contacto",
+            '/app/chat?contacto_id=' . $contactoId
+        );
 
         return redirect()->to('chat/' . $contactoId);
     }

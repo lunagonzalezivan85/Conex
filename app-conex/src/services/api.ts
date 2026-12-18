@@ -357,4 +357,14 @@ export const empresaApi = {
 export const notificacionesApi = {
   resumen: () => api<{ unread_count: number; notificaciones: any[] }>('/notificaciones'),
   marcarLeidas: () => api<{ ok: boolean }>('/notificaciones/leer', { method: 'POST' }),
+  registrarDeviceToken: (token: string, platform = 'android', device_name?: string) =>
+    api<{ ok: boolean }>('/notificaciones/device-token', {
+      method: 'POST',
+      body: { token, platform, device_name },
+    }),
+  eliminarDeviceToken: (token?: string) =>
+    api<{ ok: boolean }>('/notificaciones/device-token/eliminar', {
+      method: 'POST',
+      body: { token: token || '' },
+    }),
 };

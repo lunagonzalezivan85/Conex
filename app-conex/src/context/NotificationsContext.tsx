@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useAuth } from './AuthContext';
 import { notificacionesApi } from '../services/api';
@@ -88,9 +89,13 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const lastMaxIdRef = useRef<number>(0);
   const nativeReadyRef = useRef(false);
 
-  // Configurar canal nativo con tono del sistema en Android
+  // Configurar canal nativo con tono del sistema y registrar Push FCM en Android/iOS
   useEffect(() => {
     if (!user || !Capacitor.isNativePlatform()) return;
+
+    let regHandle: { remove: () => Promise<void> } | null = null;
+    let errHandle: { remove: () => Promise<void> } | null = null;
+    let recvHandle: { remove: () => Promise<void> } | null = null;
 
     const setupNative = async () => {
       try {
@@ -110,12 +115,77 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
         nativeReadyRef.current = true;
+
+        // Registrar Firebase Cloud Messaging (Push instantáneo)
+        const pushPerm = await PushNotifications.checkPermissions();
+        let granted = pushPerm.receive === 'granted';
+        if (!granted) {
+          const req = await PushNotifications.requestPermissions();
+          granted = req.receive === 'granted';
+        }
+        if (granted) {
+          regHandle = await PushNotifications.addListener('registration', async token => {
+            const val = (token?.value || '').trim();
+            if (!val) return;
+            try {
+              localStorage.setItem('conex_fcm_token', val);
+              await notificacionesApi.registrarDeviceToken(val, Capacitor.getPlatform());
+            } catch {
+              // reintentará en el próximo arranque
+            }
+          });
+
+          errHandle = await PushNotifications.addListener('registrationError', () => {
+            // Fallback silencioso a WorkManager local si el dispositivo no tiene Google Play Services
+          });
+
+          recvHandle = await PushNotifications.addListener('pushNotificationReceived', async notif => {
+            // App en primer plano: sonar tono del sistema vía canal nativo y refrescar bandeja
+            try {
+              Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+              await LocalNotifications.schedule({
+                notifications: [{
+                  id: Math.floor(Date.now() % 100000),
+                  title: notif.title || notif.data?.title || 'CONEX',
+                  body: notif.body || notif.data?.body || 'Tienes una nueva notificación',
+                  channelId: CHANNEL_ID,
+                  extra: { url: notif.data?.url || '/app/notificaciones' },
+                  smallIcon: 'ic_launcher',
+                }],
+              });
+            } catch {
+              // ignorar
+            }
+            // Actualizar contador y lista sin disparar doble sonido en el polling
+            try {
+              const res = await notificacionesApi.resumen();
+              const list: AppNotificacion[] = Array.isArray(res?.notificaciones) ? res.notificaciones : [];
+              const unread = typeof res?.unread_count === 'number'
+                ? res.unread_count
+                : list.filter(n => Number(n.leida) === 0).length;
+              const maxId = list.reduce((acc, item) => Math.max(acc, Number(item.id) || 0), 0);
+              lastMaxIdRef.current = Math.max(lastMaxIdRef.current, maxId);
+              setNotifs(list);
+              setUnreadCount(unread);
+            } catch {
+              // ignorar
+            }
+          });
+
+          await PushNotifications.register();
+        }
       } catch {
-        // ignorar errores de permisos
+        // ignorar errores de permisos o plataformas sin Play Services
       }
     };
 
     setupNative();
+
+    return () => {
+      if (regHandle) regHandle.remove().catch(() => {});
+      if (errHandle) errHandle.remove().catch(() => {});
+      if (recvHandle) recvHandle.remove().catch(() => {});
+    };
   }, [user]);
 
   const triggerSystemAlert = useCallback(async (newItems: AppNotificacion[]) => {
